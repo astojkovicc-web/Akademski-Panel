@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="sr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AP — Evidencija obaveza &amp; Projekti</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body data-page="evidencija">
+    <!-- LEVI SIDEBAR -->
+    <aside class="sidebar">
+      <div>
+        <a href="index.html" class="brand">
+          <span class="brand-icon">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+          </span>
+          <span>Akademski Panel</span>
+        </a>
+
+        <div class="nav-section-label">Radni prostor</div>
+        <ul class="nav-list">
+          <li>
+            <a href="index.html" class="nav-link">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="14" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+              </svg>
+              Dashboard
+            </a>
+          </li>
+          <li>
+            <a href="predmeti.html" class="nav-link">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+              </svg>
+              Predmeti
+            </a>
+          </li>
+          <li>
+            <a href="evidencija.html" class="nav-link active">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+              Evidencija obaveza
+            </a>
+          </li>
+          <li>
+            <a href="projekti.html" class="nav-link">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
+                />
+              </svg>
+              Projekti
+            </a>
+          </li>
+          <li>
+            <a href="nadolazece.html" class="nav-link">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+              Nadolazeće obaveze
+            </a>
+          </li>
+          <li>
+            <a href="profil.html" class="nav-link">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              Profil
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div class="sidebar-bottom">
+        <div class="security-box">
+          <div class="security-box-title">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            Tvoji podaci su sigurni
+          </div>
+          <div class="security-box-sub">Zaštićen studentski prostor</div>
+        </div>
+
+        <a href="profil.html" class="sidebar-user">
+          <div class="avatar">MP</div>
+          <div class="sidebar-user-info">
+            <span class="sidebar-user-name">Marko Petrović</span>
+            <span class="sidebar-user-meta">Student · 2023/0142</span>
+          </div>
+        </a>
+      </div>
+    </aside>
+
+    <!-- GLAVNI DEO -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-title">Evidencija obaveza</div>
+
+        <div class="topbar-actions">
+          <span class="session-pill">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            Protected Session
+          </span>
+
+          <div class="theme-toggle" aria-label="Promena teme">
+            <button
+              type="button"
+              id="btn-light"
+              class="theme-btn active"
+              title="Svetla tema"
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="5" />
+                <line x1="12" y1="1" x2="12" y2="3" />
+                <line x1="12" y1="21" x2="12" y2="23" />
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                <line x1="1" y1="12" x2="3" y2="12" />
+                <line x1="21" y1="12" x2="23" y2="12" />
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="btn-dark"
+              class="theme-btn"
+              title="Tamna tema"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            </button>
+          </div>
+
+          <a href="profil.html" class="topbar-profile">
+            <div
+              class="avatar"
+              style="width: 28px; height: 28px; font-size: 11px"
+            >
+              MP
+            </div>
+            <span>Marko Petrović</span>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </a>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- NASLOV -->
+        <section class="page-header">
+          <div>
+            <h1>Evidencija obaveza &amp; Projekti</h1>
+            <p>
+              Prati rezultate kolokvijuma, ispita i napredak svojih projekata.
+            </p>
+          </div>
+        </section>
+
+        <!-- SEKCIJA 1: EVIDENCIJA OBAVEZA -->
+        <section class="table-card" id="sekcija-obaveze">
+          <div class="table-card-header">
+            <h2>Evidencija obaveza</h2>
+            <div class="section-header-right">
+              <span class="section-counter" id="obaveze-counter"
+                >12 od 18 položeno</span
+              >
+              <button type="button" id="btn-add-obaveza" class="btn-primary">
+                <span>+</span>
+                <span>Dodaj obavezu</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Predmet</th>
+                  <th>Kolokvijum 1</th>
+                  <th>Kolokvijum 2</th>
+                  <th>Ispit</th>
+                </tr>
+              </thead>
+              <tbody id="obaveze-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SEKCIJA 2: PROJEKTI -->
+        <section class="table-card" id="sekcija-projekti">
+          <div class="table-card-header">
+            <h2>Projekti</h2>
+            <div class="section-header-right">
+              <span class="section-counter" id="projekti-counter"
+                >2 u toku · 1 završen</span
+              >
+              <button type="button" id="btn-add-projekat" class="btn-primary">
+                <span>+</span>
+                <span>Dodaj projekat</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Naziv projekta</th>
+                  <th>Predmet</th>
+                  <th>Rok</th>
+                  <th>Status</th>
+                  <th>Ocena</th>
+                  <th>Akcije</th>
+                </tr>
+              </thead>
+              <tbody id="projekti-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="page-footnote">
+          Rezultati i izmene vidljivi su samo u tvom zaštićenom nalogu.
+        </div>
+      </main>
+    </div>
+
+    <!-- MODAL ZA IZMENU / DODAVANJE OBAVEZE -->
+    <div class="modal-backdrop" id="obaveza-modal" aria-hidden="true">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 id="obaveza-modal-title">Izmeni obavezu</h3>
+          <button
+            type="button"
+            class="modal-close"
+            id="close-obaveza-modal"
+            aria-label="Zatvori"
+          >
+            &times;
+          </button>
+        </div>
+        <form id="obaveza-form">
+          <div class="modal-body">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="ob-predmet">Predmet</label>
+                <input
+                  type="text"
+                  id="ob-predmet"
+                  class="form-control"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label for="ob-sifra">Šifra predmeta</label>
+                <input
+                  type="text"
+                  id="ob-sifra"
+                  class="form-control"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="ob-kolona">Obaveza</label>
+                <select id="ob-kolona" class="form-control">
+                  <option value="k1">Kolokvijum 1</option>
+                  <option value="k2">Kolokvijum 2</option>
+                  <option value="ispit">Ispit</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="ob-status">Status</label>
+                <select id="ob-status" class="form-control">
+                  <option value="Položeno">Položeno</option>
+                  <option value="U toku">U toku</option>
+                  <option value="Nije položeno">Nije položeno</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="ob-rezultat">Poeni / Ocena</label>
+                <input
+                  type="text"
+                  id="ob-rezultat"
+                  class="form-control"
+                  placeholder="npr. 26/30 poena ili Ocena 10"
+                />
+              </div>
+              <div class="form-group">
+                <label for="ob-datum">Datum / Rok</label>
+                <input
+                  type="text"
+                  id="ob-datum"
+                  class="form-control"
+                  placeholder="npr. 07. dec 2026. ili Nije zakazano"
+                />
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button
+              type="button"
+              id="cancel-obaveza-modal"
+              class="btn-secondary"
+            >
+              Otkaži
+            </button>
+            <button type="submit" class="btn-primary">Sačuvaj</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL ZA DODAVANJE / IZMENU PROJEKTA -->
+    <div class="modal-backdrop" id="projekat-modal" aria-hidden="true">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 id="projekat-modal-title">Dodaj projekat</h3>
+          <button
+            type="button"
+            class="modal-close"
+            id="close-projekat-modal"
+            aria-label="Zatvori"
+          >
+            &times;
+          </button>
+        </div>
+        <form id="projekat-form">
+          <div class="modal-body">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="pr-naziv">Naziv projekta</label>
+                <input
+                  type="text"
+                  id="pr-naziv"
+                  class="form-control"
+                  required
+                  placeholder="npr. Studentski portal"
+                />
+              </div>
+              <div class="form-group">
+                <label for="pr-predmet">Predmet</label>
+                <input
+                  type="text"
+                  id="pr-predmet"
+                  class="form-control"
+                  required
+                  placeholder="npr. Veb programiranje"
+                />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="pr-rok">Rok</label>
+                <input
+                  type="text"
+                  id="pr-rok"
+                  class="form-control"
+                  required
+                  placeholder="npr. 10. dec 2026."
+                />
+              </div>
+              <div class="form-group">
+                <label for="pr-status">Status</label>
+                <select id="pr-status" class="form-control">
+                  <option value="U toku">U toku</option>
+                  <option value="Završen">Završen</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="pr-ocena">Ocena</label>
+              <input
+                type="text"
+                id="pr-ocena"
+                class="form-control"
+                placeholder="— ili npr. 10"
+              />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button
+              type="button"
+              id="cancel-projekat-modal"
+              class="btn-secondary"
+            >
+              Otkaži
+            </button>
+            <button type="submit" class="btn-primary">Sačuvaj</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script src="js/app.js"></script>
+  </body>
+</html>
