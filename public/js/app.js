@@ -84,7 +84,7 @@ document.addEventListener("DOMContentLoaded", () => {
         naziv: "Softversko inženjerstvo",
         sifra: "SI 303",
         espb: 6,
-        profesor: "Dr Petar Marković",
+        profesor: "Dr Petar Aleksavić",
         asistent: "Milica Popović",
         tip: "Celogodišnji",
         mesec: "",
