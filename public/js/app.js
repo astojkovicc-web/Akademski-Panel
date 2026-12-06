@@ -31,6 +31,228 @@ document.addEventListener("DOMContentLoaded", () => {
       .replace(/"/g, "&quot;");
   }
 
+  function getInitials(firstName, lastName) {
+    const f = (firstName || "").trim()[0] || "";
+    const l = (lastName || "").trim()[0] || "";
+    return (f + l).toUpperCase() || "AS";
+  }
+
+  function renderAvatarContainer(container, avatarUrl, initials, altText = "Profilna slika") {
+    if (!container) return;
+    if (avatarUrl) {
+      const sep = avatarUrl.includes("?") ? "&" : "?";
+      container.innerHTML = `<img src="${escapeHtml(avatarUrl)}${sep}t=${Date.now()}" alt="${escapeHtml(altText)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;" />`;
+    } else {
+      container.textContent = initials;
+    }
+  }
+
+  function syncGlobalUserChrome(row) {
+    if (!row) return;
+    const fullName = `${row.first_name || ""} ${row.last_name || ""}`.trim() || "Aleksa Stojković";
+    const initials = getInitials(row.first_name, row.last_name);
+    const indexMeta = row.index_number ? `Student · ${row.index_number}` : "Student";
+
+    document.querySelectorAll(".sidebar-user-name").forEach((el) => {
+      el.textContent = fullName;
+    });
+    document.querySelectorAll(".sidebar-user-meta").forEach((el) => {
+      el.textContent = indexMeta;
+    });
+    document.querySelectorAll(".topbar-profile > span").forEach((el) => {
+      el.textContent = fullName;
+    });
+
+    document.querySelectorAll(".sidebar-user .avatar, .topbar-profile .avatar").forEach((av) => {
+      renderAvatarContainer(av, row.avatar_url, initials, fullName);
+    });
+
+    const profPreview = document.getElementById("profile-avatar-preview");
+    if (profPreview) {
+      renderAvatarContainer(profPreview, row.avatar_url, initials, fullName);
+    }
+    const cardSub = document.querySelector(".avatar-card-sub");
+    if (cardSub && row.index_number) {
+      cardSub.textContent = indexMeta;
+    }
+  }
+
+  async function initDashboard() {
+    const statsGrid = document.querySelector(".stats-grid");
+    const greetingTitle = document.querySelector(".page-header h1");
+    if (!statsGrid || !greetingTitle) return;
+
+    const dateBadge = document.querySelector(".date-badge");
+    if (dateBadge) {
+      const now = new Date();
+      const formatted = now.toLocaleDateString("sr-RS", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      });
+      dateBadge.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    }
+
+    try {
+      const [profileRes, subjectsRes, assessmentsRes, projectsRes, deadlinesRes] = await Promise.all([
+        fetch("/api/profile"),
+        fetch("/api/subjects"),
+        fetch("/api/assessments"),
+        fetch("/api/projects"),
+        fetch("/api/deadlines"),
+      ]);
+
+      const profile = profileRes.ok ? await profileRes.json() : null;
+      const subjects = subjectsRes.ok ? await subjectsRes.json() : [];
+      const assessments = assessmentsRes.ok ? await assessmentsRes.json() : [];
+      const projects = projectsRes.ok ? await projectsRes.json() : [];
+      const deadlines = deadlinesRes.ok ? await deadlinesRes.json() : [];
+
+      if (profile) {
+        syncGlobalUserChrome(profile);
+        if (profile.first_name) {
+          greetingTitle.textContent = `Dobro došao, ${profile.first_name}`;
+        }
+        const profileCard = document.querySelector("main.content .card");
+        const vals = profileCard ? profileCard.querySelectorAll(".profile-grid .field-value") : [];
+        if (vals.length >= 4) {
+          vals[0].textContent = profile.first_name || "—";
+          vals[1].textContent = profile.last_name || "—";
+          vals[2].textContent = profile.faculty || "—";
+          vals[3].textContent = profile.program || "—";
+        }
+      }
+
+      const subjArr = Array.isArray(subjects) ? subjects : [];
+      const assessArr = Array.isArray(assessments) ? assessments : [];
+      const projArr = Array.isArray(projects) ? projects : [];
+      const deadArr = Array.isArray(deadlines) ? deadlines : [];
+
+      // Kartica 1: Aktivni predmeti
+      const statCards = statsGrid.querySelectorAll(".stat-card");
+      if (statCards[0]) {
+        const valEl = statCards[0].querySelector(".stat-value");
+        if (valEl) valEl.textContent = String(subjArr.length);
+      }
+
+      // Kartica 2 + Napredak: Položene obaveze
+      const passedAssess = assessArr.filter((a) =>
+        /položen|završen|completed|passed/i.test(String(a.status || ""))
+      ).length;
+      const totalAssess = assessArr.length;
+      const pct = totalAssess > 0 ? Math.round((passedAssess / totalAssess) * 100) : 0;
+
+      if (statCards[1]) {
+        const valEl = statCards[1].querySelector(".stat-value");
+        const subEl = statCards[1].querySelector(".stat-sub");
+        if (valEl) valEl.textContent = `${passedAssess} / ${totalAssess}`;
+        if (subEl) subEl.textContent = `${pct}% ukupnih obaveza`;
+      }
+
+      const progressPctEl = document.querySelector(".bottom-grid .progress-percent");
+      const progressFillEl = document.querySelector(".bottom-grid .progress-fill");
+      const progressSubEl = document.querySelector(".bottom-grid .card .stat-sub");
+      if (progressPctEl) progressPctEl.textContent = `${pct}%`;
+      if (progressFillEl) progressFillEl.style.width = `${pct}%`;
+      if (progressSubEl) progressSubEl.textContent = `${passedAssess} od ${totalAssess} obaveza je uspešno položeno.`;
+
+      // Kartica 3: Projekti
+      const inProgressProj = projArr.filter((p) =>
+        /toku|progress/i.test(String(p.status || ""))
+      ).length;
+      const doneProj = projArr.filter((p) =>
+        /završen|položen|done|completed/i.test(String(p.status || ""))
+      ).length;
+
+      if (statCards[2]) {
+        const valEl = statCards[2].querySelector(".stat-value");
+        const subEl = statCards[2].querySelector(".stat-sub");
+        if (valEl) valEl.textContent = String(projArr.length);
+        if (subEl) subEl.textContent = `${inProgressProj} u toku · ${doneProj} završen`;
+      }
+
+      // Kartica 4: Sledeći rok + Top 5 rokova
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const sortedDeadlines = [...deadArr].sort((a, b) => {
+        const da = new Date(a.due_date || a.deadline_date || a.date || 0).getTime();
+        const db = new Date(b.due_date || b.deadline_date || b.date || 0).getTime();
+        return da - db;
+      });
+
+      const upcoming = sortedDeadlines.filter((d) => {
+        const raw = d.due_date || d.deadline_date || d.date;
+        if (!raw) return false;
+        const dt = new Date(raw);
+        dt.setHours(0, 0, 0, 0);
+        return dt.getTime() >= today.getTime();
+      });
+
+      const nextDeadline = upcoming[0] || sortedDeadlines[0] || null;
+      if (statCards[3]) {
+        const valEl = statCards[3].querySelector(".stat-value");
+        const subEl = statCards[3].querySelector(".stat-sub");
+        if (nextDeadline) {
+          const rawDate = nextDeadline.due_date || nextDeadline.deadline_date || nextDeadline.date;
+          const dt = new Date(rawDate);
+          const shortDate = dt.toLocaleDateString("sr-RS", { day: "2-digit", month: "short" }).replace(".", "");
+          const diffDays = Math.round((dt.setHours(0, 0, 0, 0) - today.getTime()) / (1000 * 60 * 60 * 24));
+          const whenText = diffDays === 0 ? "Danas" : diffDays === 1 ? "Sutra" : diffDays > 1 ? `Za ${diffDays} dana` : "Istekao rok";
+          const subjLabel = nextDeadline.subject_name || nextDeadline.subject || nextDeadline.title || "";
+          if (valEl) valEl.textContent = shortDate;
+          if (subEl) subEl.innerHTML = `<a href="nadolazece.html">${escapeHtml(whenText)} · ${escapeHtml(subjLabel)}</a>`;
+        } else {
+          if (valEl) valEl.textContent = "—";
+          if (subEl) subEl.innerHTML = `<a href="nadolazece.html">Nema unetih rokova</a>`;
+        }
+      }
+
+      const tbody = document.querySelector(".table-card tbody");
+      if (tbody) {
+        const top5 = (upcoming.length ? upcoming : sortedDeadlines).slice(0, 5);
+        if (!top5.length) {
+          tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-secondary);">Nema nadolazećih rokova.</td></tr>`;
+        } else {
+          tbody.innerHTML = top5.map((d) => {
+            const rawDate = d.due_date || d.deadline_date || d.date;
+            const dt = rawDate ? new Date(rawDate) : null;
+            const dateStr = dt && !Number.isNaN(dt.getTime())
+              ? dt.toLocaleDateString("sr-RS", { day: "2-digit", month: "short", year: "numeric" })
+              : (rawDate || "—");
+            const name = d.title || d.name || "Obaveza";
+            const subj = d.subject_name || d.subject || "—";
+            const type = d.type || d.category || "Rok";
+            const status = d.status || "U pripremi";
+            const badgeClass = /prijav|polož|završen/i.test(status)
+              ? "badge-green"
+              : /toku/i.test(status)
+              ? "badge-blue"
+              : "badge-gray";
+            return `<tr>
+              <td>${escapeHtml(dateStr)}</td>
+              <td class="td-bold">${escapeHtml(name)}</td>
+              <td>${escapeHtml(subj)}</td>
+              <td>${escapeHtml(type)}</td>
+              <td><span class="badge ${badgeClass}">${escapeHtml(status)}</span></td>
+            </tr>`;
+          }).join("");
+        }
+      }
+    } catch (err) {
+      console.error("Greška pri učitavanju Dashboard-a:", err);
+    }
+  }
+
+  initDashboard();
+  fetch("/api/profile")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((row) => {
+      if (row) syncGlobalUserChrome(row);
+    })
+    .catch(() => {});
+
   const editIconSvg = `
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -1182,6 +1404,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function applyProfileToForm(row) {
       if (!row) return;
+      syncGlobalUserChrome(row);
       savedProfile = {
         ime: row.first_name || "",
         prezime: row.last_name || "",
@@ -1319,9 +1542,27 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       const reader = new FileReader();
-      reader.onload = () => {
-        avatarPreview.innerHTML = `<img src="${reader.result}" alt="Profilna slika" />`;
-        showFeedback(avatarFeedback, "Profilna slika je ažurirana.", false);
+      reader.onload = async () => {
+        try {
+          const res = await fetch("/api/profile/avatar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ imageBase64: reader.result }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data.error || "Greška pri čuvanju profilne slike.");
+          }
+          if (data.profile) {
+            syncGlobalUserChrome(data.profile);
+          } else if (data.avatar_url) {
+            renderAvatarContainer(avatarPreview, data.avatar_url, getInitials(savedProfile.ime, savedProfile.prezime));
+          }
+          showFeedback(avatarFeedback, "Profilna slika je ažurirana.", false);
+        } catch (err) {
+          console.error(err);
+          showFeedback(avatarFeedback, err.message || "Greška pri uploadu slike.", true);
+        }
       };
       reader.readAsDataURL(file);
     });
@@ -1386,27 +1627,27 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
-      const targetEmail = newEmail || savedProfile.email || null;
       try {
-        if (newEmail) {
-          const res = await fetch("/api/profile", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              first_name: savedProfile.ime,
-              last_name: savedProfile.prezime,
-              index_number: savedProfile.indeks,
-              city: savedProfile.grad || null,
-              country: savedProfile.drzava || null,
-              faculty: savedProfile.fakultet || null,
-              program: savedProfile.smer || null,
-              email: targetEmail,
-            }),
-          });
-          if (!res.ok) throw new Error("Greška pri čuvanju email adrese.");
-          const updated = await res.json();
-          applyProfileToForm(updated);
-          document.getElementById("sec-current-email").value = newEmail;
+        const res = await fetch("/api/profile/security", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            newEmail,
+            newPassword: newPass,
+            confirmPassword: confirmPass,
+            currentPassword: currentPass,
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Greška pri ažuriranju podešavanja.");
+        }
+
+        if (data.profile) {
+          applyProfileToForm(data.profile);
+        } else if (data.email && document.getElementById("sec-current-email")) {
+          document.getElementById("sec-current-email").value = data.email;
         }
 
         document.getElementById("sec-new-email").value = "";
@@ -1416,7 +1657,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         showFeedback(
           securityFeedback,
-          "Bezbednosna podešavanja su uspešno ažurirana.",
+          data.message || "Bezbednosna podešavanja su uspešno ažurirana.",
           false,
         );
       } catch (err) {

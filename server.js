@@ -2,11 +2,12 @@ require('dotenv').config();
 const path = require('path');
 const express = require('express');
 const mysql = require('mysql2/promise');
+const bcrypt = require('bcryptjs');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-app.use(express.json());
+app.use(express.json({ limit: '4mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const pool = mysql.createPool({
@@ -220,6 +221,92 @@ app.delete('/api/deadlines/:id', asyncHandler(async (req, res) => {
 }));
 
 // --- STUDENT PROFILE ---
+app.post('/api/profile/avatar', asyncHandler(async (req, res) => {
+  const { imageBase64 } = req.body || {};
+  if (!imageBase64 || typeof imageBase64 !== 'string') {
+    return res.status(400).json({ error: 'Slika nije poslata.' });
+  }
+
+  const match = imageBase64.match(/^data:(image\/(jpeg|jpg|png));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) {
+    return res.status(400).json({ error: 'Dozvoljeni su samo JPG i PNG fajlovi.' });
+  }
+
+  const ext = match[2] === 'png' ? 'png' : 'jpg';
+  const buffer = Buffer.from(match[3], 'base64');
+
+  if (!buffer.length || buffer.length > 2 * 1024 * 1024) {
+    return res.status(400).json({ error: 'Slika ne sme biti veća od 2 MB.' });
+  }
+
+  const fsSync = require('fs');
+  const uploadDir = path.join(__dirname, 'public', 'uploads', 'avatars');
+  fsSync.mkdirSync(uploadDir, { recursive: true });
+
+  const [existing] = await pool.query('SELECT id, avatar_url FROM student_profile ORDER BY id ASC LIMIT 1');
+  if (!existing.length) {
+    return res.status(404).json({ error: 'Profil nije pronađen.' });
+  }
+
+  const profileId = existing[0].id;
+  const filename = `avatar-${profileId}-${Date.now()}.${ext}`;
+  const fullPath = path.join(uploadDir, filename);
+  await fsSync.promises.writeFile(fullPath, buffer);
+
+  if (existing[0].avatar_url && existing[0].avatar_url.startsWith('/uploads/avatars/')) {
+    const oldFile = path.join(__dirname, 'public', existing[0].avatar_url);
+    fsSync.promises.unlink(oldFile).catch(() => {});
+  }
+
+  const avatarUrl = `/uploads/avatars/${filename}`;
+  await pool.query('UPDATE student_profile SET avatar_url = ? WHERE id = ?', [avatarUrl, profileId]);
+  const [rows] = await pool.query('SELECT * FROM student_profile WHERE id = ?', [profileId]);
+  res.json({ avatar_url: avatarUrl, profile: rows[0] });
+}));
+
+app.post('/api/profile/avatar', asyncHandler(async (req, res) => {
+  const { imageBase64 } = req.body || {};
+  if (!imageBase64 || typeof imageBase64 !== 'string') {
+    return res.status(400).json({ error: 'Slika nije poslata.' });
+  }
+
+  const match = imageBase64.match(/^data:(image\/(jpeg|jpg|png));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) {
+    return res.status(400).json({ error: 'Dozvoljeni su samo JPG i PNG fajlovi.' });
+  }
+
+  const ext = match[2] === 'png' ? 'png' : 'jpg';
+  const buffer = Buffer.from(match[3], 'base64');
+
+  if (!buffer.length || buffer.length > 2 * 1024 * 1024) {
+    return res.status(400).json({ error: 'Slika ne sme biti veća od 2 MB.' });
+  }
+
+  const fsSync = require('fs');
+  const uploadDir = path.join(__dirname, 'public', 'uploads', 'avatars');
+  fsSync.mkdirSync(uploadDir, { recursive: true });
+
+  const [existing] = await pool.query('SELECT id, avatar_url FROM student_profile ORDER BY id ASC LIMIT 1');
+  if (!existing.length) {
+    return res.status(404).json({ error: 'Profil nije pronađen.' });
+  }
+
+  const profileId = existing[0].id;
+  const filename = `avatar-${profileId}-${Date.now()}.${ext}`;
+  const fullPath = path.join(uploadDir, filename);
+  await fsSync.promises.writeFile(fullPath, buffer);
+
+  if (existing[0].avatar_url && existing[0].avatar_url.startsWith('/uploads/avatars/')) {
+    const oldFile = path.join(__dirname, 'public', existing[0].avatar_url);
+    fsSync.promises.unlink(oldFile).catch(() => {});
+  }
+
+  const avatarUrl = `/uploads/avatars/${filename}`;
+  await pool.query('UPDATE student_profile SET avatar_url = ? WHERE id = ?', [avatarUrl, profileId]);
+  const [rows] = await pool.query('SELECT * FROM student_profile WHERE id = ?', [profileId]);
+  res.json({ avatar_url: avatarUrl, profile: rows[0] });
+}));
+
 app.get('/api/profile', asyncHandler(async (req, res) => {
   const [rows] = await pool.query('SELECT * FROM student_profile ORDER BY id ASC LIMIT 1');
   res.json(rows[0] || null);
@@ -244,6 +331,71 @@ app.put('/api/profile', asyncHandler(async (req, res) => {
   );
   const [rows] = await pool.query('SELECT * FROM student_profile WHERE id = ?', [id]);
   res.json(rows[0]);
+}));
+
+
+app.put('/api/profile/security', asyncHandler(async (req, res) => {
+  const { newEmail, newPassword, confirmPassword, currentPassword } = req.body || {};
+
+  if (!currentPassword) {
+    return res.status(400).json({ error: 'Unesi trenutnu lozinku radi potvrde.' });
+  }
+
+  if (!newEmail && !newPassword) {
+    return res.status(400).json({ error: 'Unesi novi email ili novu lozinku za izmenu.' });
+  }
+
+  if (newPassword) {
+    const hasLetter = /[A-Za-z]/.test(newPassword);
+    const hasNumber = /\d/.test(newPassword);
+    if (newPassword.length < 8 || !hasLetter || !hasNumber) {
+      return res.status(400).json({ error: 'Nova lozinka mora imati najmanje 8 karaktera, uz slova i brojeve.' });
+    }
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ error: 'Nova lozinka i potvrda lozinke se ne poklapaju.' });
+    }
+  }
+
+  const [profileRows] = await pool.query('SELECT * FROM student_profile ORDER BY id ASC LIMIT 1');
+  const profileId = profileRows[0]?.id || 1;
+  const currentDbEmail = profileRows[0]?.email || '';
+
+  const [secRows] = await pool.query(
+    'SELECT id, email, password_hash FROM account_security WHERE profile_id = ? ORDER BY id ASC LIMIT 1',
+    [profileId]
+  );
+
+  if (!secRows.length) {
+    return res.status(404).json({ error: 'Bezbednosni nalog nije pronađen u bazi.' });
+  }
+
+  const sec = secRows[0];
+  const validPass = await bcrypt.compare(currentPassword, sec.password_hash);
+  if (!validPass) {
+    return res.status(401).json({ error: 'Trenutna lozinka nije ispravna.' });
+  }
+
+  const finalEmail = newEmail ? newEmail.trim() : (sec.email || currentDbEmail);
+  const finalHash = newPassword ? await bcrypt.hash(newPassword, 10) : sec.password_hash;
+
+  await pool.query(
+    'UPDATE account_security SET email = ?, password_hash = ?, updated_at = NOW() WHERE id = ?',
+    [finalEmail, finalHash, sec.id]
+  );
+
+  if (profileRows[0]) {
+    await pool.query(
+      'UPDATE student_profile SET email = ? WHERE id = ?',
+      [finalEmail, profileId]
+    );
+  }
+
+  const [updatedProfileRows] = await pool.query('SELECT * FROM student_profile WHERE id = ?', [profileId]);
+  res.json({
+    message: 'Podaci bezbednosti su uspešno ažurirani.',
+    email: finalEmail,
+    profile: updatedProfileRows[0] || null
+  });
 }));
 
 app.use((err, req, res, next) => {
