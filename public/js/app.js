@@ -48,73 +48,11 @@ document.addEventListener("DOMContentLoaded", () => {
   // --- 2. STRANICA PREDMETI ---
   const predmetiTbody = document.getElementById("predmeti-tbody");
   if (predmetiTbody) {
-    let predmeti = [
-      {
-        id: 1,
-        naziv: "Baze podataka",
-        sifra: "SI 301",
-        espb: 6,
-        profesor: "Dr Ana Jovanović",
-        asistent: "Milan Ilić",
-        tip: "Semestarski",
-        mesec: "Decembar",
-      },
-      {
-        id: 2,
-        naziv: "Veb programiranje",
-        sifra: "SI 302",
-        espb: 6,
-        profesor: "Dr Nikola Simić",
-        asistent: "Jelena Marić",
-        tip: "Semestarski",
-        mesec: "Decembar",
-      },
-      {
-        id: 3,
-        naziv: "Matematika 2",
-        sifra: "MA 201",
-        espb: 7,
-        profesor: "Dr Ivana Nikolić",
-        asistent: "Stefan Lukić",
-        tip: "Blokovski",
-        mesec: "Decembar",
-      },
-      {
-        id: 4,
-        naziv: "Softversko inženjerstvo",
-        sifra: "SI 303",
-        espb: 6,
-        profesor: "Dr Petar Aleksavić",
-        asistent: "Milica Popović",
-        tip: "Celogodišnji",
-        mesec: "",
-      },
-      {
-        id: 5,
-        naziv: "Računarske mreže",
-        sifra: "RM 301",
-        espb: 5,
-        profesor: "Dr Marija Kostić",
-        asistent: "Luka Stanković",
-        tip: "Blokovski",
-        mesec: "Decembar",
-      },
-      {
-        id: 6,
-        naziv: "Operativni sistemi",
-        sifra: "OS 301",
-        espb: 6,
-        profesor: "Dr Aleksandar Ilić",
-        asistent: "Sara Pavlović",
-        tip: "Semestarski",
-        mesec: "",
-      },
-    ];
-
+    let predmeti = [];
     let activeFilter = "Svi";
     let searchQuery = "";
     let currentPage = 1;
-    const pageSize = 6;
+    const pageSize = 5;
     let editingId = null;
 
     const filterTabs = document.querySelectorAll(".filter-tab");
@@ -130,6 +68,50 @@ document.addEventListener("DOMContentLoaded", () => {
     const openModalBtn = document.getElementById("btn-open-modal");
     const closeModalBtn = document.getElementById("btn-close-modal");
     const cancelModalBtn = document.getElementById("btn-cancel-modal");
+
+    function mapSubjectFromApi(row) {
+      return {
+        id: row.id,
+        naziv: row.name || "",
+        sifra: row.code || "",
+        espb: Number(row.ects) || 6,
+        tip: row.teaching_type || "Semestarski",
+        profesor: row.professor || "",
+        asistent: row.assistant || "",
+        mesec: row.execution_month || "",
+      };
+    }
+
+    function mapSubjectToApi(payload) {
+      return {
+        name: payload.naziv,
+        code: payload.sifra,
+        ects: Number(payload.espb) || 6,
+        teaching_type: payload.tip || "Semestarski",
+        professor: payload.profesor || null,
+        assistant: payload.asistent || null,
+        execution_month: payload.mesec || null,
+      };
+    }
+
+    async function loadSubjects() {
+      try {
+        const res = await fetch("/api/subjects");
+        if (!res.ok) throw new Error("Greška pri učitavanju predmeta.");
+        const data = await res.json();
+        predmeti = Array.isArray(data) ? data.map(mapSubjectFromApi) : [];
+        render();
+      } catch (err) {
+        console.error(err);
+        predmetiTbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align:center; padding: 28px; color: var(--text-secondary);">
+              Greška pri učitavanju predmeta sa servera.
+            </td>
+          </tr>
+        `;
+      }
+    }
 
     function getBadgeClass(tip) {
       return tip === "Semestarski" ? "badge-blue" : "badge-gray";
@@ -278,7 +260,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (e.target === modal) closeModal();
     });
 
-    form?.addEventListener("submit", (e) => {
+    form?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const payload = {
         naziv: document.getElementById("inp-naziv").value.trim(),
@@ -290,22 +272,36 @@ document.addEventListener("DOMContentLoaded", () => {
         mesec: document.getElementById("inp-mesec").value.trim(),
       };
 
-      if (editingId !== null) {
-        predmeti = predmeti.map((p) =>
-          p.id === editingId ? { ...p, ...payload } : p,
-        );
-      } else {
-        const nextId = predmeti.length
-          ? Math.max(...predmeti.map((p) => p.id)) + 1
-          : 1;
-        predmeti.push({ id: nextId, ...payload });
-      }
+      try {
+        if (editingId !== null) {
+          const res = await fetch(`/api/subjects/${editingId}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(mapSubjectToApi(payload)),
+          });
+          if (!res.ok) throw new Error("Greška pri izmeni predmeta.");
+          const updated = mapSubjectFromApi(await res.json());
+          predmeti = predmeti.map((p) => (p.id === editingId ? updated : p));
+        } else {
+          const res = await fetch("/api/subjects", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(mapSubjectToApi(payload)),
+          });
+          if (!res.ok) throw new Error("Greška pri dodavanju predmeta.");
+          const created = mapSubjectFromApi(await res.json());
+          predmeti.unshift(created);
+        }
 
-      closeModal();
-      render();
+        closeModal();
+        render();
+      } catch (err) {
+        console.error(err);
+        alert(err.message || "Došlo je do greške pri komunikaciji sa serverom.");
+      }
     });
 
-    predmetiTbody.addEventListener("click", (e) => {
+    predmetiTbody.addEventListener("click", async (e) => {
       const editBtn = e.target.closest(".icon-btn.edit");
       const deleteBtn = e.target.closest(".icon-btn.delete");
 
@@ -317,12 +313,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (deleteBtn) {
         const id = Number(deleteBtn.dataset.id);
-        predmeti = predmeti.filter((p) => p.id !== id);
-        render();
+        try {
+          const res = await fetch(`/api/subjects/${id}`, { method: "DELETE" });
+          if (!res.ok) throw new Error("Greška pri brisanju predmeta.");
+          predmeti = predmeti.filter((p) => p.id !== id);
+          render();
+        } catch (err) {
+          console.error(err);
+          alert(err.message || "Nije uspelo brisanje predmeta.");
+        }
       }
     });
 
-    render();
+    loadSubjects();
     return;
   }
 
@@ -330,147 +333,111 @@ document.addEventListener("DOMContentLoaded", () => {
   const obavezeTbody = document.getElementById("obaveze-tbody");
   const projektiTbody = document.getElementById("projekti-tbody");
   if (obavezeTbody && projektiTbody) {
-    let obaveze = [
-      {
-        id: 1,
-        predmet: "Baze podataka",
-        sifra: "SI 301",
-        k1: {
-          status: "Položeno",
-          rezultat: "26/30 poena",
-          datum: "05. nov 2026.",
-        },
-        k2: { status: "U toku", rezultat: "— poena", datum: "07. dec 2026." },
-        ispit: {
-          status: "Nije položeno",
-          rezultat: "Ocena 5",
-          datum: "20. nov 2026.",
-        },
-      },
-      {
-        id: 2,
-        predmet: "Veb programiranje",
-        sifra: "SI 302",
-        k1: {
-          status: "Položeno",
-          rezultat: "28/30 poena",
-          datum: "06. nov 2026.",
-        },
-        k2: {
-          status: "Položeno",
-          rezultat: "25/30 poena",
-          datum: "27. nov 2026.",
-        },
-        ispit: {
-          status: "U toku",
-          rezultat: "Ocena —",
-          datum: "Nije zakazano",
-        },
-      },
-      {
-        id: 3,
-        predmet: "Matematika 2",
-        sifra: "MA 201",
-        k1: {
-          status: "Položeno",
-          rezultat: "24/30 poena",
-          datum: "09. nov 2026.",
-        },
-        k2: { status: "U toku", rezultat: "— poena", datum: "12. dec 2026." },
-        ispit: {
-          status: "U toku",
-          rezultat: "Ocena —",
-          datum: "Nije zakazano",
-        },
-      },
-      {
-        id: 4,
-        predmet: "Softversko inženjerstvo",
-        sifra: "SI 303",
-        k1: {
-          status: "Položeno",
-          rezultat: "29/30 poena",
-          datum: "03. nov 2026.",
-        },
-        k2: {
-          status: "Položeno",
-          rezultat: "27/30 poena",
-          datum: "24. nov 2026.",
-        },
-        ispit: {
-          status: "Položeno",
-          rezultat: "Ocena 10",
-          datum: "30. nov 2026.",
-        },
-      },
-      {
-        id: 5,
-        predmet: "Računarske mreže",
-        sifra: "RM 301",
-        k1: {
-          status: "Položeno",
-          rezultat: "25/30 poena",
-          datum: "10. nov 2026.",
-        },
-        k2: {
-          status: "Položeno",
-          rezultat: "26/30 poena",
-          datum: "26. nov 2026.",
-        },
-        ispit: {
-          status: "U toku",
-          rezultat: "Ocena —",
-          datum: "18. dec 2026.",
-        },
-      },
-      {
-        id: 6,
-        predmet: "Operativni sistemi",
-        sifra: "OS 301",
-        k1: {
-          status: "Položeno",
-          rezultat: "27/30 poena",
-          datum: "04. nov 2026.",
-        },
-        k2: {
-          status: "Položeno",
-          rezultat: "24/30 poena",
-          datum: "25. nov 2026.",
-        },
-        ispit: {
-          status: "Položeno",
-          rezultat: "Ocena 9",
-          datum: "01. dec 2026.",
-        },
-      },
-    ];
+    let subjectsList = [];
+    let assessmentsRows = [];
+    let obaveze = [];
+    let projekti = [];
 
-    let projekti = [
-      {
-        id: 1,
-        naziv: "Studentski portal",
-        predmet: "Veb programiranje",
-        rok: "10. dec 2026.",
+    function normalizeCol(category) {
+      const val = String(category || "").trim().toLowerCase();
+      if (val === "k1" || val === "kolokvijum 1") return "k1";
+      if (val === "k2" || val === "kolokvijum 2") return "k2";
+      return "ispit";
+    }
+
+    function defaultCellFor(col) {
+      return {
+        id: null,
         status: "U toku",
-        ocena: "—",
-      },
-      {
-        id: 2,
-        naziv: "Sistem biblioteke",
-        predmet: "Softversko inženjerstvo",
-        rok: "15. dec 2026.",
-        status: "U toku",
-        ocena: "—",
-      },
-      {
-        id: 3,
-        naziv: "SQL analiza podataka",
-        predmet: "Baze podataka",
-        rok: "30. nov 2026.",
-        status: "Završen",
-        ocena: "10",
-      },
-    ];
+        rezultat: col === "ispit" ? "Ocena —" : "— poena",
+        datum: "Nije zakazano",
+      };
+    }
+
+    function rebuildObavezeMatrix() {
+      const mapBySubject = new Map();
+
+      subjectsList.forEach((s) => {
+        mapBySubject.set(Number(s.id), {
+          id: Number(s.id),
+          subject_id: Number(s.id),
+          predmet: s.name || "",
+          sifra: s.code || "",
+          k1: defaultCellFor("k1"),
+          k2: defaultCellFor("k2"),
+          ispit: defaultCellFor("ispit"),
+        });
+      });
+
+      assessmentsRows.forEach((a) => {
+        const sid = Number(a.subject_id);
+        if (!mapBySubject.has(sid)) {
+          mapBySubject.set(sid, {
+            id: sid,
+            subject_id: sid,
+            predmet: a.subject_name || `Predmet #${sid}`,
+            sifra: a.subject_code || "",
+            k1: defaultCellFor("k1"),
+            k2: defaultCellFor("k2"),
+            ispit: defaultCellFor("ispit"),
+          });
+        }
+        const row = mapBySubject.get(sid);
+        const col = normalizeCol(a.category);
+        row[col] = {
+          id: a.id,
+          status: a.status || "U toku",
+          rezultat: a.score_or_grade || (col === "ispit" ? "Ocena —" : "— poena"),
+          datum: a.exam_date || "Nije zakazano",
+        };
+      });
+
+      obaveze = Array.from(mapBySubject.values());
+    }
+
+    function mapProjectFromApi(row) {
+      return {
+        id: row.id,
+        naziv: row.title || "",
+        predmet: row.subject_name || "",
+        rok: row.deadline || "",
+        status: row.status || "U toku",
+        ocena: row.grade || "—",
+      };
+    }
+
+    function mapProjectToApi(payload) {
+      return {
+        title: payload.naziv,
+        subject_name: payload.predmet || null,
+        focus: null,
+        deadline: payload.rok || null,
+        status: payload.status || "U toku",
+        grade: payload.ocena === "—" ? null : payload.ocena || null,
+      };
+    }
+
+    async function loadEvidencijaData() {
+      try {
+        const [subjRes, assRes, projRes] = await Promise.all([
+          fetch("/api/subjects"),
+          fetch("/api/assessments"),
+          fetch("/api/projects"),
+        ]);
+
+        subjectsList = subjRes.ok ? await subjRes.json() : [];
+        assessmentsRows = assRes.ok ? await assRes.json() : [];
+        const projData = projRes.ok ? await projRes.json() : [];
+
+        rebuildObavezeMatrix();
+        projekti = Array.isArray(projData) ? projData.map(mapProjectFromApi) : [];
+
+        renderObaveze();
+        renderProjekti();
+      } catch (err) {
+        console.error(err);
+      }
+    }
 
     function getStatusBadgeClass(status) {
       if (status === "Položeno" || status === "Završen") return "badge-green";
@@ -507,6 +474,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function renderObaveze() {
+      if (!obaveze.length) {
+        obavezeTbody.innerHTML = `
+          <tr>
+            <td colspan="4" style="text-align:center; padding: 24px; color: var(--text-secondary);">
+              Nema unetih predmeta ili obaveza u bazi. Dodajte predmet ili ispitnu obavezu.
+            </td>
+          </tr>
+        `;
+        updateObavezeCounter();
+        return;
+      }
+
       obavezeTbody.innerHTML = obaveze
         .map(
           (r) => `
@@ -533,6 +512,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function renderProjekti() {
+      if (!projekti.length) {
+        projektiTbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align:center; padding: 24px; color: var(--text-secondary);">
+              Nema sačuvanih projekata u bazi.
+            </td>
+          </tr>
+        `;
+        updateProjektiCounter();
+        return;
+      }
+
       projektiTbody.innerHTML = projekti
         .map(
           (p) => `
@@ -560,23 +551,25 @@ document.addEventListener("DOMContentLoaded", () => {
     const obForm = document.getElementById("obaveza-form");
     let activeObRowId = null;
 
-    function openObavezaModal(rowId, kolona = "k1", isNewRow = false) {
-      activeObRowId = isNewRow ? null : rowId;
-      document.getElementById("obaveza-modal-title").textContent = isNewRow
-        ? "Dodaj obavezu / predmet"
+    function openObavezaModal(rowId = null, col = "k1", isNew = false) {
+      activeObRowId = isNew ? null : rowId;
+      document.getElementById("obaveza-modal-title").textContent = isNew
+        ? "Dodaj obavezu"
         : "Izmeni obavezu";
 
-      if (!isNewRow) {
-        const row = obaveze.find((r) => r.id === rowId);
-        if (!row) return;
-        document.getElementById("ob-predmet").value = row.predmet;
-        document.getElementById("ob-sifra").value = row.sifra;
-        document.getElementById("ob-kolona").value = kolona;
-        document.getElementById("ob-status").value = row[kolona].status;
-        document.getElementById("ob-rezultat").value = row[kolona].rezultat;
-        document.getElementById("ob-datum").value = row[kolona].datum;
+      if (!isNew && rowId !== null) {
+        const row = obaveze.find((r) => Number(r.id) === Number(rowId));
+        const cell = row?.[col] || defaultCellFor(col);
+        document.getElementById("ob-predmet").value = row?.predmet || "";
+        document.getElementById("ob-sifra").value = row?.sifra || "";
+        document.getElementById("ob-kolona").value = col;
+        document.getElementById("ob-status").value = cell.status || "U toku";
+        document.getElementById("ob-rezultat").value = cell.rezultat || "";
+        document.getElementById("ob-datum").value =
+          cell.datum === "Nije zakazano" ? "" : cell.datum || "";
       } else {
         obForm.reset();
+        document.getElementById("ob-kolona").value = col || "k1";
       }
 
       obModal.classList.add("open");
@@ -591,9 +584,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document
       .getElementById("btn-add-obaveza")
-      ?.addEventListener("click", () => {
-        openObavezaModal(null, "k1", true);
-      });
+      ?.addEventListener("click", () => openObavezaModal(null, "k1", true));
     document
       .getElementById("close-obaveza-modal")
       ?.addEventListener("click", closeObavezaModal);
@@ -604,54 +595,73 @@ document.addEventListener("DOMContentLoaded", () => {
       if (e.target === obModal) closeObavezaModal();
     });
 
-    obForm?.addEventListener("submit", (e) => {
+    obForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const predmet = document.getElementById("ob-predmet").value.trim();
       const sifra = document.getElementById("ob-sifra").value.trim();
       const kolona = document.getElementById("ob-kolona").value;
-      const cellData = {
-        status: document.getElementById("ob-status").value,
-        rezultat:
-          document.getElementById("ob-rezultat").value.trim() || "— poena",
-        datum:
-          document.getElementById("ob-datum").value.trim() || "Nije zakazano",
-      };
+      const status = document.getElementById("ob-status").value;
+      const rezultat =
+        document.getElementById("ob-rezultat").value.trim() ||
+        (kolona === "ispit" ? "Ocena —" : "— poena");
+      const datum =
+        document.getElementById("ob-datum").value.trim() || "Nije zakazano";
 
-      if (activeObRowId !== null) {
-        obaveze = obaveze.map((r) =>
-          r.id === activeObRowId
-            ? { ...r, predmet, sifra, [kolona]: cellData }
-            : r,
+      const matchedSubject = subjectsList.find(
+        (s) =>
+          String(s.name || "").trim().toLowerCase() === predmet.toLowerCase() ||
+          (sifra &&
+            String(s.code || "").trim().toLowerCase() === sifra.toLowerCase()),
+      );
+
+      if (!matchedSubject) {
+        alert(
+          "Predmet nije pronađen u bazi. Prvo dodajte predmet na stranici Predmeti.",
         );
-      } else {
-        const nextId = obaveze.length
-          ? Math.max(...obaveze.map((r) => r.id)) + 1
-          : 1;
-        const defaultCell = {
-          status: "U toku",
-          rezultat: "— poena",
-          datum: "Nije zakazano",
-        };
-        obaveze.push({
-          id: nextId,
-          predmet,
-          sifra,
-          k1: { ...defaultCell },
-          k2: { ...defaultCell },
-          ispit: {
-            status: "U toku",
-            rezultat: "Ocena —",
-            datum: "Nije zakazano",
-          },
-          [kolona]: cellData,
-        });
+        return;
       }
 
-      closeObavezaModal();
-      renderObaveze();
+      const row = obaveze.find((r) => Number(r.subject_id) === Number(matchedSubject.id));
+      const existingCell = row?.[kolona];
+
+      try {
+        if (existingCell && existingCell.id) {
+          const res = await fetch(`/api/assessments/${existingCell.id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              subject_id: Number(matchedSubject.id),
+              category: kolona,
+              status,
+              score_or_grade: rezultat,
+              exam_date: datum,
+            }),
+          });
+          if (!res.ok) throw new Error("Greška pri izmeni obaveze.");
+        } else {
+          const res = await fetch("/api/assessments", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              subject_id: Number(matchedSubject.id),
+              category: kolona,
+              status,
+              score_or_grade: rezultat,
+              exam_date: datum,
+            }),
+          });
+          if (!res.ok) throw new Error("Greška pri čuvanju obaveze.");
+        }
+
+        closeObavezaModal();
+        await loadEvidencijaData();
+      } catch (err) {
+        console.error(err);
+        alert(err.message || "Greška pri komunikaciji sa serverom.");
+      }
     });
 
-    obavezeTbody.addEventListener("click", (e) => {
+    obavezeTbody.addEventListener("click", async (e) => {
       const editBtn = e.target.closest(".edit-ob");
       const delBtn = e.target.closest(".delete-ob");
 
@@ -666,18 +676,20 @@ document.addEventListener("DOMContentLoaded", () => {
       if (delBtn) {
         const rowId = Number(delBtn.dataset.row);
         const col = delBtn.dataset.col;
-        obaveze = obaveze.map((r) => {
-          if (r.id !== rowId) return r;
-          return {
-            ...r,
-            [col]: {
-              status: "U toku",
-              rezultat: col === "ispit" ? "Ocena —" : "— poena",
-              datum: "Nije zakazano",
-            },
-          };
-        });
-        renderObaveze();
+        const row = obaveze.find((r) => Number(r.id) === rowId);
+        const cell = row?.[col];
+        if (!cell || !cell.id) return;
+
+        try {
+          const res = await fetch(`/api/assessments/${cell.id}`, {
+            method: "DELETE",
+          });
+          if (!res.ok) throw new Error("Greška pri brisanju obaveze.");
+          await loadEvidencijaData();
+        } catch (err) {
+          console.error(err);
+          alert(err.message || "Greška pri brisanju obaveze.");
+        }
       }
     });
 
@@ -726,7 +738,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (e.target === prModal) closeProjekatModal();
     });
 
-    prForm?.addEventListener("submit", (e) => {
+    prForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const payload = {
         naziv: document.getElementById("pr-naziv").value.trim(),
@@ -736,22 +748,38 @@ document.addEventListener("DOMContentLoaded", () => {
         ocena: document.getElementById("pr-ocena").value.trim() || "—",
       };
 
-      if (editingProjekatId !== null) {
-        projekti = projekti.map((p) =>
-          p.id === editingProjekatId ? { ...p, ...payload } : p,
-        );
-      } else {
-        const nextId = projekti.length
-          ? Math.max(...projekti.map((p) => p.id)) + 1
-          : 1;
-        projekti.push({ id: nextId, ...payload });
-      }
+      try {
+        if (editingProjekatId !== null) {
+          const res = await fetch(`/api/projects/${editingProjekatId}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(mapProjectToApi(payload)),
+          });
+          if (!res.ok) throw new Error("Greška pri izmeni projekta.");
+          const updated = mapProjectFromApi(await res.json());
+          projekti = projekti.map((p) =>
+            p.id === editingProjekatId ? updated : p,
+          );
+        } else {
+          const res = await fetch("/api/projects", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(mapProjectToApi(payload)),
+          });
+          if (!res.ok) throw new Error("Greška pri dodavanju projekta.");
+          const created = mapProjectFromApi(await res.json());
+          projekti.unshift(created);
+        }
 
-      closeProjekatModal();
-      renderProjekti();
+        closeProjekatModal();
+        renderProjekti();
+      } catch (err) {
+        console.error(err);
+        alert(err.message || "Greška pri komunikaciji sa serverom.");
+      }
     });
 
-    projektiTbody.addEventListener("click", (e) => {
+    projektiTbody.addEventListener("click", async (e) => {
       const editBtn = e.target.closest(".edit-pr");
       const delBtn = e.target.closest(".delete-pr");
 
@@ -763,19 +791,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (delBtn) {
         const id = Number(delBtn.dataset.id);
-        projekti = projekti.filter((p) => p.id !== id);
-        renderProjekti();
+        try {
+          const res = await fetch(`/api/projects/${id}`, { method: "DELETE" });
+          if (!res.ok) throw new Error("Greška pri brisanju projekta.");
+          projekti = projekti.filter((p) => p.id !== id);
+          renderProjekti();
+        } catch (err) {
+          console.error(err);
+          alert(err.message || "Nije uspelo brisanje projekta.");
+        }
       }
     });
 
-    renderObaveze();
-    renderProjekti();
+    loadEvidencijaData();
+    return;
   }
 
   // --- 4. NADOLAZEĆE OBAVEZE ---
   const deadlineListEl = document.getElementById("deadline-list");
   if (deadlineListEl) {
-    const REF_DATE = new Date(2026, 11, 3); // 03. decembar 2026.
+    const REF_DATE = new Date(2026, 11, 6); // 06. decembar 2026.
 
     const MONTHS_SHORT = [
       "JAN",
@@ -806,56 +841,58 @@ document.addEventListener("DOMContentLoaded", () => {
       "dec",
     ];
 
-    let rokovi = [
-      {
-        id: 1,
-        naziv: "Kolokvijum 2",
-        predmet: "Baze podataka",
-        tip: "Kolokvijum",
-        dateStr: "2026-12-07",
-        zavrseno: false,
-      },
-      {
-        id: 2,
-        naziv: "Predaja projekta",
-        predmet: "Veb programiranje",
-        tip: "Projekat",
-        dateStr: "2026-12-10",
-        zavrseno: false,
-      },
-      {
-        id: 3,
-        naziv: "Kolokvijum 2",
-        predmet: "Matematika 2",
-        tip: "Kolokvijum",
-        dateStr: "2026-12-12",
-        zavrseno: false,
-      },
-      {
-        id: 4,
-        naziv: "Odbrana projekta",
-        predmet: "Softversko inženjerstvo",
-        tip: "Projekat",
-        dateStr: "2026-12-15",
-        zavrseno: false,
-      },
-      {
-        id: 5,
-        naziv: "Završni ispit",
-        predmet: "Računarske mreže",
-        tip: "Ispit",
-        dateStr: "2026-12-18",
-        zavrseno: false,
-      },
-    ];
-
+    let rokovi = [];
     let activeType = "Svi rokovi";
     let sortOrder = "asc";
     let editingRokId = null;
 
+    function normalizeDateStr(val) {
+      if (!val) return "2026-12-20";
+      return String(val).slice(0, 10);
+    }
+
+    function mapDeadlineFromApi(row) {
+      return {
+        id: row.id,
+        naziv: row.title || "",
+        predmet: row.subject_name || "",
+        tip: row.obligation_type || "Kolokvijum",
+        dateStr: normalizeDateStr(row.due_date),
+        zavrseno: Boolean(row.is_completed),
+      };
+    }
+
+    function mapDeadlineToApi(payload, isCompleted = false) {
+      return {
+        title: payload.naziv,
+        obligation_type: payload.tip,
+        subject_name: payload.predmet,
+        due_date: payload.dateStr,
+        is_completed: Boolean(isCompleted),
+      };
+    }
+
+    async function loadDeadlines() {
+      try {
+        const res = await fetch("/api/deadlines");
+        if (!res.ok) throw new Error("Greška pri učitavanju rokova.");
+        const data = await res.json();
+        rokovi = Array.isArray(data) ? data.map(mapDeadlineFromApi) : [];
+        renderRokovi();
+      } catch (err) {
+        console.error(err);
+        deadlineListEl.innerHTML = `
+          <div style="padding: 28px; text-align: center; color: var(--text-secondary);">
+            Greška pri učitavanju rokova sa servera.
+          </div>
+        `;
+      }
+    }
+
     function parseDate(dateStr) {
-      const [y, m, d] = dateStr.split("-").map(Number);
-      return new Date(y, m - 1, d);
+      const clean = normalizeDateStr(dateStr);
+      const [y, m, d] = clean.split("-").map(Number);
+      return new Date(y, (m || 1) - 1, d || 1);
     }
 
     function diffDays(dateStr) {
@@ -964,7 +1001,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="deadline-right">
               <button type="button" class="btn-complete ${r.zavrseno ? "completed" : ""}" data-toggle-id="${r.id}">
                 <span>&#10003;</span>
-                <span>${r.zavrseno ? "Završeno" : "Označeno završeno".replace("Označeno završeno", "Označi završeno")}</span>
+                <span>${r.zavrseno ? "Završeno" : "Označi završeno"}</span>
               </button>
               <button type="button" class="icon-btn edit-rok" data-id="${r.id}" title="Izmeni rok">${editIconSvg}</button>
               <button type="button" class="icon-btn delete delete-rok" data-id="${r.id}" title="Obriši rok">${deleteIconSvg}</button>
@@ -1001,7 +1038,7 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("rok-naziv").value = item.naziv;
         document.getElementById("rok-tip").value = item.tip;
         document.getElementById("rok-predmet").value = item.predmet;
-        document.getElementById("rok-datum-iso").value = item.dateStr;
+        document.getElementById("rok-datum-iso").value = normalizeDateStr(item.dateStr);
       } else {
         editingRokId = null;
         document.getElementById("rok-modal-title").textContent = "Novi rok";
@@ -1031,7 +1068,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (e.target === rokModal) closeRokModal();
     });
 
-    rokForm?.addEventListener("submit", (e) => {
+    rokForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const payload = {
         naziv: document.getElementById("rok-naziv").value.trim(),
@@ -1040,48 +1077,87 @@ document.addEventListener("DOMContentLoaded", () => {
         dateStr: document.getElementById("rok-datum-iso").value,
       };
 
-      if (editingRokId !== null) {
-        rokovi = rokovi.map((r) =>
-          r.id === editingRokId ? { ...r, ...payload } : r,
-        );
-      } else {
-        const nextId = rokovi.length
-          ? Math.max(...rokovi.map((r) => r.id)) + 1
-          : 1;
-        rokovi.push({ id: nextId, ...payload, zavrseno: false });
-      }
+      try {
+        if (editingRokId !== null) {
+          const currentItem = rokovi.find((r) => Number(r.id) === Number(editingRokId));
+          const res = await fetch(`/api/deadlines/${editingRokId}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(
+              mapDeadlineToApi(payload, currentItem ? currentItem.zavrseno : false),
+            ),
+          });
+          if (!res.ok) throw new Error("Greška pri izmeni roka.");
+          const updated = mapDeadlineFromApi(await res.json());
+          rokovi = rokovi.map((r) =>
+            Number(r.id) === Number(editingRokId) ? updated : r,
+          );
+        } else {
+          const res = await fetch("/api/deadlines", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(mapDeadlineToApi(payload, false)),
+          });
+          if (!res.ok) throw new Error("Greška pri dodavanju roka.");
+          const created = mapDeadlineFromApi(await res.json());
+          rokovi.push(created);
+        }
 
-      closeRokModal();
-      renderRokovi();
+        closeRokModal();
+        renderRokovi();
+      } catch (err) {
+        console.error(err);
+        alert(err.message || "Greška pri komunikaciji sa serverom.");
+      }
     });
 
-    deadlineListEl.addEventListener("click", (e) => {
+    deadlineListEl.addEventListener("click", async (e) => {
       const toggleBtn = e.target.closest("[data-toggle-id]");
       const editBtn = e.target.closest(".edit-rok");
       const delBtn = e.target.closest(".delete-rok");
 
       if (toggleBtn) {
         const id = Number(toggleBtn.dataset.toggleId);
-        rokovi = rokovi.map((r) =>
-          r.id === id ? { ...r, zavrseno: !r.zavrseno } : r,
-        );
-        renderRokovi();
+        const item = rokovi.find((r) => Number(r.id) === id);
+        if (!item) return;
+
+        try {
+          const res = await fetch(`/api/deadlines/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(mapDeadlineToApi(item, !item.zavrseno)),
+          });
+          if (!res.ok) throw new Error("Greška pri promeni statusa roka.");
+          const updated = mapDeadlineFromApi(await res.json());
+          rokovi = rokovi.map((r) => (Number(r.id) === id ? updated : r));
+          renderRokovi();
+        } catch (err) {
+          console.error(err);
+          alert(err.message || "Greška pri promeni statusa roka.");
+        }
       }
 
       if (editBtn) {
         const id = Number(editBtn.dataset.id);
-        const item = rokovi.find((r) => r.id === id);
+        const item = rokovi.find((r) => Number(r.id) === id);
         if (item) openRokModal(item);
       }
 
       if (delBtn) {
         const id = Number(delBtn.dataset.id);
-        rokovi = rokovi.filter((r) => r.id !== id);
-        renderRokovi();
+        try {
+          const res = await fetch(`/api/deadlines/${id}`, { method: "DELETE" });
+          if (!res.ok) throw new Error("Greška pri brisanju roka.");
+          rokovi = rokovi.filter((r) => Number(r.id) !== id);
+          renderRokovi();
+        } catch (err) {
+          console.error(err);
+          alert(err.message || "Nije uspelo brisanje roka.");
+        }
       }
     });
 
-    renderRokovi();
+    loadDeadlines();
   }
 
   // --- 5. PROFIL I BEZBEDNOST ---
@@ -1094,12 +1170,54 @@ document.addEventListener("DOMContentLoaded", () => {
       drzava: document.getElementById("prof-drzava").value,
       fakultet: document.getElementById("prof-fakultet").value,
       smer: document.getElementById("prof-smer").value,
+      indeks: document.getElementById("prof-indeks")?.value || null,
+      email: document.getElementById("sec-current-email")?.value || null,
     };
 
     function showFeedback(el, message, isError = false) {
       if (!el) return;
       el.textContent = message;
       el.className = `feedback-banner ${isError ? "error" : "success"}`;
+    }
+
+    function applyProfileToForm(row) {
+      if (!row) return;
+      savedProfile = {
+        ime: row.first_name || "",
+        prezime: row.last_name || "",
+        grad: row.city || "",
+        drzava: row.country || "",
+        fakultet: row.faculty || "",
+        smer: row.program || "",
+        indeks: row.index_number || null,
+        email: row.email || null,
+      };
+      document.getElementById("prof-ime").value = savedProfile.ime;
+      document.getElementById("prof-prezime").value = savedProfile.prezime;
+      document.getElementById("prof-grad").value = savedProfile.grad;
+      document.getElementById("prof-drzava").value = savedProfile.drzava;
+      document.getElementById("prof-fakultet").value = savedProfile.fakultet;
+      document.getElementById("prof-smer").value = savedProfile.smer;
+
+      const fullNameEl = document.getElementById("card-full-name");
+      if (fullNameEl) {
+        fullNameEl.textContent = `${savedProfile.ime} ${savedProfile.prezime}`.trim();
+      }
+      const currentEmailEl = document.getElementById("sec-current-email");
+      if (currentEmailEl && savedProfile.email) {
+        currentEmailEl.value = savedProfile.email;
+      }
+    }
+
+    async function loadProfile() {
+      try {
+        const res = await fetch("/api/profile");
+        if (!res.ok) throw new Error("Greška pri učitavanju profila.");
+        const row = await res.json();
+        if (row) applyProfileToForm(row);
+      } catch (err) {
+        console.error(err);
+      }
     }
 
     document
@@ -1118,23 +1236,56 @@ document.addEventListener("DOMContentLoaded", () => {
         );
       });
 
-    personalForm.addEventListener("submit", (e) => {
+    personalForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      savedProfile = {
+      const nextProfile = {
         ime: document.getElementById("prof-ime").value.trim(),
         prezime: document.getElementById("prof-prezime").value.trim(),
         grad: document.getElementById("prof-grad").value.trim(),
         drzava: document.getElementById("prof-drzava").value.trim(),
         fakultet: document.getElementById("prof-fakultet").value.trim(),
         smer: document.getElementById("prof-smer").value.trim(),
+        indeks:
+          document.getElementById("prof-indeks")?.value.trim() ||
+          savedProfile.indeks ||
+          null,
+        email:
+          document.getElementById("sec-current-email")?.value.trim() ||
+          savedProfile.email ||
+          null,
       };
-      const fullName = `${savedProfile.ime} ${savedProfile.prezime}`.trim();
-      document.getElementById("card-full-name").textContent = fullName;
-      showFeedback(
-        document.getElementById("personal-feedback"),
-        "Lični i akademski podaci su sačuvani.",
-        false,
-      );
+
+      try {
+        const res = await fetch("/api/profile", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            first_name: nextProfile.ime,
+            last_name: nextProfile.prezime,
+            index_number: nextProfile.indeks,
+            city: nextProfile.grad || null,
+            country: nextProfile.drzava || null,
+            faculty: nextProfile.fakultet || null,
+            program: nextProfile.smer || null,
+            email: nextProfile.email,
+          }),
+        });
+        if (!res.ok) throw new Error("Greška pri čuvanju profila.");
+        const updated = await res.json();
+        applyProfileToForm(updated);
+        showFeedback(
+          document.getElementById("personal-feedback"),
+          "Lični i akademski podaci su sačuvani.",
+          false,
+        );
+      } catch (err) {
+        console.error(err);
+        showFeedback(
+          document.getElementById("personal-feedback"),
+          err.message || "Greška pri čuvanju podataka.",
+          true,
+        );
+      }
     });
 
     // Upload slike avatara
@@ -1189,7 +1340,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const securityForm = document.getElementById("security-form");
     const securityFeedback = document.getElementById("security-feedback");
 
-    securityForm?.addEventListener("submit", (e) => {
+    securityForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const newEmail = document.getElementById("sec-new-email").value.trim();
       const newPass = document.getElementById("sec-new-password").value;
@@ -1235,59 +1386,101 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
-      if (newEmail) {
-        document.getElementById("sec-current-email").value = newEmail;
+      const targetEmail = newEmail || savedProfile.email || null;
+      try {
+        if (newEmail) {
+          const res = await fetch("/api/profile", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              first_name: savedProfile.ime,
+              last_name: savedProfile.prezime,
+              index_number: savedProfile.indeks,
+              city: savedProfile.grad || null,
+              country: savedProfile.drzava || null,
+              faculty: savedProfile.fakultet || null,
+              program: savedProfile.smer || null,
+              email: targetEmail,
+            }),
+          });
+          if (!res.ok) throw new Error("Greška pri čuvanju email adrese.");
+          const updated = await res.json();
+          applyProfileToForm(updated);
+          document.getElementById("sec-current-email").value = newEmail;
+        }
+
+        document.getElementById("sec-new-email").value = "";
+        document.getElementById("sec-new-password").value = "";
+        document.getElementById("sec-confirm-password").value = "";
+        document.getElementById("sec-current-password").value = "";
+
+        showFeedback(
+          securityFeedback,
+          "Bezbednosna podešavanja su uspešno ažurirana.",
+          false,
+        );
+      } catch (err) {
+        console.error(err);
+        showFeedback(
+          securityFeedback,
+          err.message || "Greška pri ažuriranju podešavanja.",
+          true,
+        );
       }
-
-      document.getElementById("sec-new-email").value = "";
-      document.getElementById("sec-new-password").value = "";
-      document.getElementById("sec-confirm-password").value = "";
-      document.getElementById("sec-current-password").value = "";
-
-      showFeedback(
-        securityFeedback,
-        "Bezbednosna podešavanja su uspešno ažurirana.",
-        false,
-      );
     });
+
+    loadProfile();
   }
 
   // --- 6. STRANICA PROJEKTI ---
   const projektiPageTbody = document.getElementById("projekti-page-tbody");
   if (projektiPageTbody) {
-    let projektiList = [
-      {
-        id: 1,
-        naziv: "Studentski portal",
-        opis: "Korisnički interfejs i evidencija studentskih aktivnosti",
-        predmet: "Veb programiranje",
-        rok: "10. dec 2026.",
-        status: "U toku",
-        ocena: "—",
-      },
-      {
-        id: 2,
-        naziv: "Sistem biblioteke",
-        opis: "Modelovanje domena, pozajmice i upravljanje fondom",
-        predmet: "Softversko inženjerstvo",
-        rok: "15. dec 2026.",
-        status: "U toku",
-        ocena: "—",
-      },
-      {
-        id: 3,
-        naziv: "SQL analiza podataka",
-        opis: "Upiti, agregacije i izveštaji nad relacionom bazom",
-        predmet: "Baze podataka",
-        rok: "30. nov 2026.",
-        status: "Završen",
-        ocena: "10",
-      },
-    ];
-
+    let projektiList = [];
     let activeProjFilter = "Svi";
     let projSearchQuery = "";
     let editingProjId = null;
+
+    function mapProjectPageFromApi(row) {
+      return {
+        id: row.id,
+        naziv: row.title || "",
+        opis: row.focus || "",
+        predmet: row.subject_name || "",
+        rok: row.deadline || "",
+        status: row.status || "U toku",
+        ocena: row.grade || "—",
+      };
+    }
+
+    function mapProjectPageToApi(payload) {
+      return {
+        title: payload.naziv,
+        subject_name: payload.predmet || null,
+        focus: payload.opis || null,
+        deadline: payload.rok || null,
+        status: payload.status || "U toku",
+        grade: payload.ocena === "—" ? null : payload.ocena || null,
+      };
+    }
+
+    async function loadProjectsPage() {
+      try {
+        const res = await fetch("/api/projects");
+        if (!res.ok) throw new Error("Greška pri učitavanju projekata.");
+        const data = await res.json();
+        projektiList = Array.isArray(data) ? data.map(mapProjectPageFromApi) : [];
+        renderProjektiPage();
+      } catch (err) {
+        console.error(err);
+        projektiPageTbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align:center; padding: 28px; color: var(--text-secondary);">
+              Greška pri učitavanju projekata sa servera.
+            </td>
+          </tr>
+        `;
+      }
+    }
 
     function updateProjectStats() {
       const total = projektiList.length;
@@ -1436,7 +1629,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (e.target === ppModal) closeProjektiPageModal();
     });
 
-    ppForm?.addEventListener("submit", (e) => {
+    ppForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const payload = {
         naziv: document.getElementById("pp-naziv").value.trim(),
@@ -1447,38 +1640,61 @@ document.addEventListener("DOMContentLoaded", () => {
         ocena: document.getElementById("pp-ocena").value.trim() || "—",
       };
 
-      if (editingProjId !== null) {
-        projektiList = projektiList.map((p) =>
-          p.id === editingProjId ? { ...p, ...payload } : p,
-        );
-      } else {
-        const nextId = projektiList.length
-          ? Math.max(...projektiList.map((p) => p.id)) + 1
-          : 1;
-        projektiList.push({ id: nextId, ...payload });
-      }
+      try {
+        if (editingProjId !== null) {
+          const res = await fetch(`/api/projects/${editingProjId}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(mapProjectPageToApi(payload)),
+          });
+          if (!res.ok) throw new Error("Greška pri izmeni projekta.");
+          const updated = mapProjectPageFromApi(await res.json());
+          projektiList = projektiList.map((p) =>
+            Number(p.id) === Number(editingProjId) ? updated : p,
+          );
+        } else {
+          const res = await fetch("/api/projects", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(mapProjectPageToApi(payload)),
+          });
+          if (!res.ok) throw new Error("Greška pri dodavanju projekta.");
+          const created = mapProjectPageFromApi(await res.json());
+          projektiList.unshift(created);
+        }
 
-      closeProjektiPageModal();
-      renderProjektiPage();
+        closeProjektiPageModal();
+        renderProjektiPage();
+      } catch (err) {
+        console.error(err);
+        alert(err.message || "Greška pri komunikaciji sa serverom.");
+      }
     });
 
-    projektiPageTbody.addEventListener("click", (e) => {
+    projektiPageTbody.addEventListener("click", async (e) => {
       const editBtn = e.target.closest(".edit-pp");
       const delBtn = e.target.closest(".delete-pp");
 
       if (editBtn) {
         const id = Number(editBtn.dataset.id);
-        const item = projektiList.find((p) => p.id === id);
+        const item = projektiList.find((p) => Number(p.id) === id);
         if (item) openProjektiPageModal(item);
       }
 
       if (delBtn) {
         const id = Number(delBtn.dataset.id);
-        projektiList = projektiList.filter((p) => p.id !== id);
-        renderProjektiPage();
+        try {
+          const res = await fetch(`/api/projects/${id}`, { method: "DELETE" });
+          if (!res.ok) throw new Error("Greška pri brisanju projekta.");
+          projektiList = projektiList.filter((p) => Number(p.id) !== id);
+          renderProjektiPage();
+        } catch (err) {
+          console.error(err);
+          alert(err.message || "Nije uspelo brisanje projekta.");
+        }
       }
     });
 
-    renderProjektiPage();
+    loadProjectsPage();
   }
 });
