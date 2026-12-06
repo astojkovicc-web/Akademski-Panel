@@ -1,4 +1,4 @@
-name: Deploy StudVault to EC2
+name: Deploy AkademskiPanel to EC2
 
 on:
   push:
@@ -22,8 +22,9 @@ jobs:
           port: ${{ secrets.EC2_PORT || 22 }}
           script: |
             set -e
-            cd /var/www/studvault
+            cd ~/akademski-panel
             git fetch origin main
             git reset --hard origin/main
             npm install --omit=dev
-            pm2 reload studvault --update-env || pm2 start server.js --name studvault
+            pm2 reload akademski-panel --update-env || pm2 start server.js --name akademski-panel
+            pm2 save
