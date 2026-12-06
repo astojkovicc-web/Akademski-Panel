@@ -77,6 +77,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  const LAT_MONTHS_SHORT = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "avg", "sep", "okt", "nov", "dec"];
+  function formatShortLatinDate(dt) {
+    if (!dt || Number.isNaN(dt.getTime())) return "—";
+    const day = String(dt.getDate()).padStart(2, "0");
+    return `${day} ${LAT_MONTHS_SHORT[dt.getMonth()]}`;
+  }
+  function formatFullLatinDate(dt) {
+    if (!dt || Number.isNaN(dt.getTime())) return "—";
+    const day = String(dt.getDate()).padStart(2, "0");
+    return `${day}. ${LAT_MONTHS_SHORT[dt.getMonth()]} ${dt.getFullYear()}.`;
+  }
+
   async function initDashboard() {
     const statsGrid = document.querySelector(".stats-grid");
     const greetingTitle = document.querySelector(".page-header h1");
@@ -85,7 +97,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const dateBadge = document.querySelector(".date-badge");
     if (dateBadge) {
       const now = new Date();
-      const formatted = now.toLocaleDateString("sr-RS", {
+      const formatted = now.toLocaleDateString("sr-Latn-RS", {
         weekday: "long",
         day: "numeric",
         month: "long",
@@ -197,7 +209,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (nextDeadline) {
           const rawDate = nextDeadline.due_date || nextDeadline.deadline_date || nextDeadline.date;
           const dt = new Date(rawDate);
-          const shortDate = dt.toLocaleDateString("sr-RS", { day: "2-digit", month: "short" }).replace(".", "");
+          const shortDate = formatShortLatinDate(dt);
           const diffDays = Math.round((dt.setHours(0, 0, 0, 0) - today.getTime()) / (1000 * 60 * 60 * 24));
           const whenText = diffDays === 0 ? "Danas" : diffDays === 1 ? "Sutra" : diffDays > 1 ? `Za ${diffDays} dana` : "Istekao rok";
           const subjLabel = nextDeadline.subject_name || nextDeadline.subject || nextDeadline.title || "";
@@ -219,7 +231,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const rawDate = d.due_date || d.deadline_date || d.date;
             const dt = rawDate ? new Date(rawDate) : null;
             const dateStr = dt && !Number.isNaN(dt.getTime())
-              ? dt.toLocaleDateString("sr-RS", { day: "2-digit", month: "short", year: "numeric" })
+              ? formatFullLatinDate(dt)
               : (rawDate || "—");
             const name = d.title || d.name || "Obaveza";
             const subj = d.subject_name || d.subject || "—";
