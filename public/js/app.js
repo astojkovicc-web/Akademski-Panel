@@ -1,61 +1,72 @@
-
-  async function ensureAuthenticatedOrRedirect() {
-    if (window.location.pathname.endsWith("/login.html") || window.location.pathname === "/login.html") {
-      return true;
-    }
-    try {
-      const res = await fetch("/api/auth/me", { credentials: "same-origin" });
-      if (!res.ok) {
-        window.location.replace("/login.html");
-        return false;
-      }
-      const data = await res.json();
-      if (!data || !data.authenticated) {
-        window.location.replace("/login.html");
-        return false;
-      }
-      return true;
-    } catch (_) {
+async function ensureAuthenticatedOrRedirect() {
+  if (
+    window.location.pathname.endsWith("/login.html") ||
+    window.location.pathname === "/login.html"
+  ) {
+    return true;
+  }
+  try {
+    const res = await fetch("/api/auth/me", { credentials: "same-origin" });
+    if (!res.ok) {
       window.location.replace("/login.html");
       return false;
     }
-  }
-
-  function injectLogoutButton() {
-    if (window.location.pathname.endsWith("/login.html")) return;
-    if (document.getElementById("logoutBtn")) return;
-    const btn = document.createElement("button");
-    btn.id = "logoutBtn";
-    btn.type = "button";
-    btn.textContent = "Odjavi se";
-    btn.className = "logout-btn";
-    btn.addEventListener("click", async () => {
-      try {
-        await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
-      } catch (_) {}
+    const data = await res.json();
+    if (!data || !data.authenticated) {
       window.location.replace("/login.html");
-    });
+      return false;
+    }
+    return true;
+  } catch (_) {
+    window.location.replace("/login.html");
+    return false;
+  }
+}
 
-    const headerTarget =
-      document.querySelector("header .header-actions, header .user-actions, nav .nav-actions, header") ||
-      document.querySelector("aside nav, .sidebar nav, aside");
-    if (headerTarget) {
-      headerTarget.appendChild(btn);
+function injectLogoutButton() {
+  if (window.location.pathname.endsWith("/login.html")) return;
+  if (document.getElementById("logoutBtn")) return;
+  const btn = document.createElement("button");
+  btn.id = "logoutBtn";
+  btn.type = "button";
+  btn.textContent = "Odjavi se";
+  btn.className = "logout-btn";
+  btn.addEventListener("click", async () => {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+    } catch (_) {}
+    window.location.replace("/login.html");
+  });
+
+  const headerTarget =
+    document.querySelector(
+      "header .header-actions, header .user-actions, nav .nav-actions, header",
+    ) || document.querySelector("aside nav, .sidebar nav, aside");
+  if (headerTarget) {
+    headerTarget.appendChild(btn);
+  }
+}
+
+const origFetch = window.fetch.bind(window);
+window.fetch = async function (input, init = {}) {
+  const mergedInit = Object.assign({ credentials: "same-origin" }, init);
+  const resp = await origFetch(input, mergedInit);
+  const url = typeof input === "string" ? input : (input && input.url) || "";
+  if (
+    resp.status === 401 &&
+    url.includes("/api/") &&
+    !url.includes("/api/auth/login") &&
+    !url.includes("/api/auth/register")
+  ) {
+    if (!window.location.pathname.endsWith("/login.html")) {
+      window.location.replace("/login.html");
     }
   }
-
-  const origFetch = window.fetch.bind(window);
-  window.fetch = async function (input, init = {}) {
-    const mergedInit = Object.assign({ credentials: "same-origin" }, init);
-    const resp = await origFetch(input, mergedInit);
-    const url = typeof input === "string" ? input : (input && input.url) || "";
-    if (resp.status === 401 && url.includes("/api/") && !url.includes("/api/auth/login") && !url.includes("/api/auth/register")) {
-      if (!window.location.pathname.endsWith("/login.html")) {
-        window.location.replace("/login.html");
-      }
-    }
-    return resp;
-  };
+  return resp;
+};
 
 document.addEventListener("DOMContentLoaded", () => {
   // --- 1. LIGHT / DARK TEMA ---
@@ -96,7 +107,12 @@ document.addEventListener("DOMContentLoaded", () => {
     return (f + l).toUpperCase() || "AS";
   }
 
-  function renderAvatarContainer(container, avatarUrl, initials, altText = "Profilna slika") {
+  function renderAvatarContainer(
+    container,
+    avatarUrl,
+    initials,
+    altText = "Profilna slika",
+  ) {
     if (!container) return;
     if (avatarUrl) {
       const sep = avatarUrl.includes("?") ? "&" : "?";
@@ -108,9 +124,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function syncGlobalUserChrome(row) {
     if (!row) return;
-    const fullName = `${row.first_name || ""} ${row.last_name || ""}`.trim() || "Aleksa Stojković";
+    const fullName =
+      `${row.first_name || ""} ${row.last_name || ""}`.trim() || "Ime Prezime";
     const initials = getInitials(row.first_name, row.last_name);
-    const indexMeta = row.index_number ? `Student · ${row.index_number}` : "Student";
+    const indexMeta = row.index_number
+      ? `Student · ${row.index_number}`
+      : "Student";
 
     document.querySelectorAll(".sidebar-user-name").forEach((el) => {
       el.textContent = fullName;
@@ -122,9 +141,11 @@ document.addEventListener("DOMContentLoaded", () => {
       el.textContent = fullName;
     });
 
-    document.querySelectorAll(".sidebar-user .avatar, .topbar-profile .avatar").forEach((av) => {
-      renderAvatarContainer(av, row.avatar_url, initials, fullName);
-    });
+    document
+      .querySelectorAll(".sidebar-user .avatar, .topbar-profile .avatar")
+      .forEach((av) => {
+        renderAvatarContainer(av, row.avatar_url, initials, fullName);
+      });
 
     const profPreview = document.getElementById("profile-avatar-preview");
     if (profPreview) {
@@ -136,7 +157,20 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  const LAT_MONTHS_SHORT = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "avg", "sep", "okt", "nov", "dec"];
+  const LAT_MONTHS_SHORT = [
+    "jan",
+    "feb",
+    "mar",
+    "apr",
+    "maj",
+    "jun",
+    "jul",
+    "avg",
+    "sep",
+    "okt",
+    "nov",
+    "dec",
+  ];
   function formatShortLatinDate(dt) {
     if (!dt || Number.isNaN(dt.getTime())) return "—";
     const day = String(dt.getDate()).padStart(2, "0");
@@ -162,11 +196,18 @@ document.addEventListener("DOMContentLoaded", () => {
         month: "long",
         year: "numeric",
       });
-      dateBadge.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+      dateBadge.textContent =
+        formatted.charAt(0).toUpperCase() + formatted.slice(1);
     }
 
     try {
-      const [profileRes, subjectsRes, assessmentsRes, projectsRes, deadlinesRes] = await Promise.all([
+      const [
+        profileRes,
+        subjectsRes,
+        assessmentsRes,
+        projectsRes,
+        deadlinesRes,
+      ] = await Promise.all([
         fetch("/api/profile"),
         fetch("/api/subjects"),
         fetch("/api/assessments"),
@@ -186,7 +227,9 @@ document.addEventListener("DOMContentLoaded", () => {
           greetingTitle.textContent = `Dobro došao, ${profile.first_name}`;
         }
         const profileCard = document.querySelector("main.content .card");
-        const vals = profileCard ? profileCard.querySelectorAll(".profile-grid .field-value") : [];
+        const vals = profileCard
+          ? profileCard.querySelectorAll(".profile-grid .field-value")
+          : [];
         if (vals.length >= 4) {
           vals[0].textContent = profile.first_name || "—";
           vals[1].textContent = profile.last_name || "—";
@@ -209,10 +252,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Kartica 2 + Napredak: Položene obaveze
       const passedAssess = assessArr.filter((a) =>
-        /položen|završen|completed|passed/i.test(String(a.status || ""))
+        /položen|završen|completed|passed/i.test(String(a.status || "")),
       ).length;
       const totalAssess = assessArr.length;
-      const pct = totalAssess > 0 ? Math.round((passedAssess / totalAssess) * 100) : 0;
+      const pct =
+        totalAssess > 0 ? Math.round((passedAssess / totalAssess) * 100) : 0;
 
       if (statCards[1]) {
         const valEl = statCards[1].querySelector(".stat-value");
@@ -221,26 +265,34 @@ document.addEventListener("DOMContentLoaded", () => {
         if (subEl) subEl.textContent = `${pct}% ukupnih obaveza`;
       }
 
-      const progressPctEl = document.querySelector(".bottom-grid .progress-percent");
-      const progressFillEl = document.querySelector(".bottom-grid .progress-fill");
-      const progressSubEl = document.querySelector(".bottom-grid .card .stat-sub");
+      const progressPctEl = document.querySelector(
+        ".bottom-grid .progress-percent",
+      );
+      const progressFillEl = document.querySelector(
+        ".bottom-grid .progress-fill",
+      );
+      const progressSubEl = document.querySelector(
+        ".bottom-grid .card .stat-sub",
+      );
       if (progressPctEl) progressPctEl.textContent = `${pct}%`;
       if (progressFillEl) progressFillEl.style.width = `${pct}%`;
-      if (progressSubEl) progressSubEl.textContent = `${passedAssess} od ${totalAssess} obaveza je uspešno položeno.`;
+      if (progressSubEl)
+        progressSubEl.textContent = `${passedAssess} od ${totalAssess} obaveza je uspešno položeno.`;
 
       // Kartica 3: Projekti
       const inProgressProj = projArr.filter((p) =>
-        /toku|progress/i.test(String(p.status || ""))
+        /toku|progress/i.test(String(p.status || "")),
       ).length;
       const doneProj = projArr.filter((p) =>
-        /završen|položen|done|completed/i.test(String(p.status || ""))
+        /završen|položen|done|completed/i.test(String(p.status || "")),
       ).length;
 
       if (statCards[2]) {
         const valEl = statCards[2].querySelector(".stat-value");
         const subEl = statCards[2].querySelector(".stat-sub");
         if (valEl) valEl.textContent = String(projArr.length);
-        if (subEl) subEl.textContent = `${inProgressProj} u toku · ${doneProj} završen`;
+        if (subEl)
+          subEl.textContent = `${inProgressProj} u toku · ${doneProj} završen`;
       }
 
       // Kartica 4: Sledeći rok + Top 5 rokova
@@ -248,8 +300,12 @@ document.addEventListener("DOMContentLoaded", () => {
       today.setHours(0, 0, 0, 0);
 
       const sortedDeadlines = [...deadArr].sort((a, b) => {
-        const da = new Date(a.due_date || a.deadline_date || a.date || 0).getTime();
-        const db = new Date(b.due_date || b.deadline_date || b.date || 0).getTime();
+        const da = new Date(
+          a.due_date || a.deadline_date || a.date || 0,
+        ).getTime();
+        const db = new Date(
+          b.due_date || b.deadline_date || b.date || 0,
+        ).getTime();
         return da - db;
       });
 
@@ -266,17 +322,35 @@ document.addEventListener("DOMContentLoaded", () => {
         const valEl = statCards[3].querySelector(".stat-value");
         const subEl = statCards[3].querySelector(".stat-sub");
         if (nextDeadline) {
-          const rawDate = nextDeadline.due_date || nextDeadline.deadline_date || nextDeadline.date;
+          const rawDate =
+            nextDeadline.due_date ||
+            nextDeadline.deadline_date ||
+            nextDeadline.date;
           const dt = new Date(rawDate);
           const shortDate = formatShortLatinDate(dt);
-          const diffDays = Math.round((dt.setHours(0, 0, 0, 0) - today.getTime()) / (1000 * 60 * 60 * 24));
-          const whenText = diffDays === 0 ? "Danas" : diffDays === 1 ? "Sutra" : diffDays > 1 ? `Za ${diffDays} dana` : "Istekao rok";
-          const subjLabel = nextDeadline.subject_name || nextDeadline.subject || nextDeadline.title || "";
+          const diffDays = Math.round(
+            (dt.setHours(0, 0, 0, 0) - today.getTime()) / (1000 * 60 * 60 * 24),
+          );
+          const whenText =
+            diffDays === 0
+              ? "Danas"
+              : diffDays === 1
+                ? "Sutra"
+                : diffDays > 1
+                  ? `Za ${diffDays} dana`
+                  : "Istekao rok";
+          const subjLabel =
+            nextDeadline.subject_name ||
+            nextDeadline.subject ||
+            nextDeadline.title ||
+            "";
           if (valEl) valEl.textContent = shortDate;
-          if (subEl) subEl.innerHTML = `<a href="nadolazece.html">${escapeHtml(whenText)} · ${escapeHtml(subjLabel)}</a>`;
+          if (subEl)
+            subEl.innerHTML = `<a href="nadolazece.html">${escapeHtml(whenText)} · ${escapeHtml(subjLabel)}</a>`;
         } else {
           if (valEl) valEl.textContent = "—";
-          if (subEl) subEl.innerHTML = `<a href="nadolazece.html">Nema unetih rokova</a>`;
+          if (subEl)
+            subEl.innerHTML = `<a href="nadolazece.html">Nema unetih rokova</a>`;
         }
       }
 
@@ -286,29 +360,32 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!top5.length) {
           tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-secondary);">Nema nadolazećih rokova.</td></tr>`;
         } else {
-          tbody.innerHTML = top5.map((d) => {
-            const rawDate = d.due_date || d.deadline_date || d.date;
-            const dt = rawDate ? new Date(rawDate) : null;
-            const dateStr = dt && !Number.isNaN(dt.getTime())
-              ? formatFullLatinDate(dt)
-              : (rawDate || "—");
-            const name = d.title || d.name || "Obaveza";
-            const subj = d.subject_name || d.subject || "—";
-            const type = d.type || d.category || "Rok";
-            const status = d.status || "U pripremi";
-            const badgeClass = /prijav|polož|završen/i.test(status)
-              ? "badge-green"
-              : /toku/i.test(status)
-              ? "badge-blue"
-              : "badge-gray";
-            return `<tr>
+          tbody.innerHTML = top5
+            .map((d) => {
+              const rawDate = d.due_date || d.deadline_date || d.date;
+              const dt = rawDate ? new Date(rawDate) : null;
+              const dateStr =
+                dt && !Number.isNaN(dt.getTime())
+                  ? formatFullLatinDate(dt)
+                  : rawDate || "—";
+              const name = d.title || d.name || "Obaveza";
+              const subj = d.subject_name || d.subject || "—";
+              const type = d.type || d.category || "Rok";
+              const status = d.status || "U pripremi";
+              const badgeClass = /prijav|polož|završen/i.test(status)
+                ? "badge-green"
+                : /toku/i.test(status)
+                  ? "badge-blue"
+                  : "badge-gray";
+              return `<tr>
               <td>${escapeHtml(dateStr)}</td>
               <td class="td-bold">${escapeHtml(name)}</td>
               <td>${escapeHtml(subj)}</td>
               <td>${escapeHtml(type)}</td>
               <td><span class="badge ${badgeClass}">${escapeHtml(status)}</span></td>
             </tr>`;
-          }).join("");
+            })
+            .join("");
         }
       }
     } catch (err) {
@@ -590,7 +667,9 @@ document.addEventListener("DOMContentLoaded", () => {
         render();
       } catch (err) {
         console.error(err);
-        alert(err.message || "Došlo je do greške pri komunikaciji sa serverom.");
+        alert(
+          err.message || "Došlo je do greške pri komunikaciji sa serverom.",
+        );
       }
     });
 
@@ -632,7 +711,9 @@ document.addEventListener("DOMContentLoaded", () => {
     let projekti = [];
 
     function normalizeCol(category) {
-      const val = String(category || "").trim().toLowerCase();
+      const val = String(category || "")
+        .trim()
+        .toLowerCase();
       if (val === "k1" || val === "kolokvijum 1") return "k1";
       if (val === "k2" || val === "kolokvijum 2") return "k2";
       return "ispit";
@@ -680,7 +761,8 @@ document.addEventListener("DOMContentLoaded", () => {
         row[col] = {
           id: a.id,
           status: a.status || "U toku",
-          rezultat: a.score_or_grade || (col === "ispit" ? "Ocena —" : "— poena"),
+          rezultat:
+            a.score_or_grade || (col === "ispit" ? "Ocena —" : "— poena"),
           datum: a.exam_date || "Nije zakazano",
         };
       });
@@ -723,7 +805,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const projData = projRes.ok ? await projRes.json() : [];
 
         rebuildObavezeMatrix();
-        projekti = Array.isArray(projData) ? projData.map(mapProjectFromApi) : [];
+        projekti = Array.isArray(projData)
+          ? projData.map(mapProjectFromApi)
+          : [];
 
         renderObaveze();
         renderProjekti();
@@ -902,9 +986,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const matchedSubject = subjectsList.find(
         (s) =>
-          String(s.name || "").trim().toLowerCase() === predmet.toLowerCase() ||
+          String(s.name || "")
+            .trim()
+            .toLowerCase() === predmet.toLowerCase() ||
           (sifra &&
-            String(s.code || "").trim().toLowerCase() === sifra.toLowerCase()),
+            String(s.code || "")
+              .trim()
+              .toLowerCase() === sifra.toLowerCase()),
       );
 
       if (!matchedSubject) {
@@ -914,7 +1002,9 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      const row = obaveze.find((r) => Number(r.subject_id) === Number(matchedSubject.id));
+      const row = obaveze.find(
+        (r) => Number(r.subject_id) === Number(matchedSubject.id),
+      );
       const existingCell = row?.[kolona];
 
       try {
@@ -1331,7 +1421,9 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("rok-naziv").value = item.naziv;
         document.getElementById("rok-tip").value = item.tip;
         document.getElementById("rok-predmet").value = item.predmet;
-        document.getElementById("rok-datum-iso").value = normalizeDateStr(item.dateStr);
+        document.getElementById("rok-datum-iso").value = normalizeDateStr(
+          item.dateStr,
+        );
       } else {
         editingRokId = null;
         document.getElementById("rok-modal-title").textContent = "Novi rok";
@@ -1372,12 +1464,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
       try {
         if (editingRokId !== null) {
-          const currentItem = rokovi.find((r) => Number(r.id) === Number(editingRokId));
+          const currentItem = rokovi.find(
+            (r) => Number(r.id) === Number(editingRokId),
+          );
           const res = await fetch(`/api/deadlines/${editingRokId}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(
-              mapDeadlineToApi(payload, currentItem ? currentItem.zavrseno : false),
+              mapDeadlineToApi(
+                payload,
+                currentItem ? currentItem.zavrseno : false,
+              ),
             ),
           });
           if (!res.ok) throw new Error("Greška pri izmeni roka.");
@@ -1495,7 +1592,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const fullNameEl = document.getElementById("card-full-name");
       if (fullNameEl) {
-        fullNameEl.textContent = `${savedProfile.ime} ${savedProfile.prezime}`.trim();
+        fullNameEl.textContent =
+          `${savedProfile.ime} ${savedProfile.prezime}`.trim();
       }
       const currentEmailEl = document.getElementById("sec-current-email");
       if (currentEmailEl && savedProfile.email) {
@@ -1627,12 +1725,20 @@ document.addEventListener("DOMContentLoaded", () => {
           if (data.profile) {
             syncGlobalUserChrome(data.profile);
           } else if (data.avatar_url) {
-            renderAvatarContainer(avatarPreview, data.avatar_url, getInitials(savedProfile.ime, savedProfile.prezime));
+            renderAvatarContainer(
+              avatarPreview,
+              data.avatar_url,
+              getInitials(savedProfile.ime, savedProfile.prezime),
+            );
           }
           showFeedback(avatarFeedback, "Profilna slika je ažurirana.", false);
         } catch (err) {
           console.error(err);
-          showFeedback(avatarFeedback, err.message || "Greška pri uploadu slike.", true);
+          showFeedback(
+            avatarFeedback,
+            err.message || "Greška pri uploadu slike.",
+            true,
+          );
         }
       };
       reader.readAsDataURL(file);
@@ -1780,7 +1886,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const res = await fetch("/api/projects");
         if (!res.ok) throw new Error("Greška pri učitavanju projekata.");
         const data = await res.json();
-        projektiList = Array.isArray(data) ? data.map(mapProjectPageFromApi) : [];
+        projektiList = Array.isArray(data)
+          ? data.map(mapProjectPageFromApi)
+          : [];
         renderProjektiPage();
       } catch (err) {
         console.error(err);
@@ -2011,16 +2119,17 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 
-document.addEventListener("DOMContentLoaded", () => { injectLogoutButton();
-    initAvatarCropper(); });
+document.addEventListener("DOMContentLoaded", () => {
+  injectLogoutButton();
+  initAvatarCropper();
+});
 
+function initAvatarCropper() {
+  if (document.getElementById("avatarCropModal")) return;
 
-  function initAvatarCropper() {
-    if (document.getElementById("avatarCropModal")) return;
-
-    const modal = document.createElement("div");
-    modal.id = "avatarCropModal";
-    modal.innerHTML = `
+  const modal = document.createElement("div");
+  modal.id = "avatarCropModal";
+  modal.innerHTML = `
       <div id="avatarCropDialog" role="dialog" aria-modal="true" aria-labelledby="avatarCropTitle">
         <h3 id="avatarCropTitle">Iseci profilnu sliku</h3>
         <p id="avatarCropSubtitle">Pomeri sliku i podesi zum da lice bude lepo uokvireno.</p>
@@ -2037,203 +2146,221 @@ document.addEventListener("DOMContentLoaded", () => { injectLogoutButton();
           <button type="button" class="avatar-crop-btn primary" id="avatarCropSave">Sačuvaj sliku</button>
         </div>
       </div>`;
-    document.body.appendChild(modal);
+  document.body.appendChild(modal);
 
-    const viewport = document.getElementById("avatarCropViewport");
-    const canvas = document.getElementById("avatarCropCanvas");
-    const ctx = canvas.getContext("2d");
-    const zoomInput = document.getElementById("avatarCropZoom");
-    const zoomVal = document.getElementById("avatarCropZoomVal");
-    const cancelBtn = document.getElementById("avatarCropCancel");
-    const saveBtn = document.getElementById("avatarCropSave");
+  const viewport = document.getElementById("avatarCropViewport");
+  const canvas = document.getElementById("avatarCropCanvas");
+  const ctx = canvas.getContext("2d");
+  const zoomInput = document.getElementById("avatarCropZoom");
+  const zoomVal = document.getElementById("avatarCropZoomVal");
+  const cancelBtn = document.getElementById("avatarCropCancel");
+  const saveBtn = document.getElementById("avatarCropSave");
 
-    const viewSize = 280;
-    let img = null;
-    let sourceInput = null;
-    let baseScale = 1;
-    let zoom = 1.35;
-    let offsetX = 0;
-    let offsetY = 0;
-    let dragging = false;
-    let dragStartX = 0;
-    let dragStartY = 0;
+  const viewSize = 280;
+  let img = null;
+  let sourceInput = null;
+  let baseScale = 1;
+  let zoom = 1.35;
+  let offsetX = 0;
+  let offsetY = 0;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
 
-    function clampOffsets() {
-      if (!img) return;
-      const drawW = img.naturalWidth * baseScale * zoom;
-      const drawH = img.naturalHeight * baseScale * zoom;
-      const maxX = Math.max(0, (drawW - viewSize) / 2);
-      const maxY = Math.max(0, (drawH - viewSize) / 2);
-      offsetX = Math.min(maxX, Math.max(-maxX, offsetX));
-      offsetY = Math.min(maxY, Math.max(-maxY, offsetY));
+  function clampOffsets() {
+    if (!img) return;
+    const drawW = img.naturalWidth * baseScale * zoom;
+    const drawH = img.naturalHeight * baseScale * zoom;
+    const maxX = Math.max(0, (drawW - viewSize) / 2);
+    const maxY = Math.max(0, (drawH - viewSize) / 2);
+    offsetX = Math.min(maxX, Math.max(-maxX, offsetX));
+    offsetY = Math.min(maxY, Math.max(-maxY, offsetY));
+  }
+
+  function renderCrop() {
+    ctx.clearRect(0, 0, viewSize, viewSize);
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillRect(0, 0, viewSize, viewSize);
+    if (!img) return;
+
+    clampOffsets();
+    const drawW = img.naturalWidth * baseScale * zoom;
+    const drawH = img.naturalHeight * baseScale * zoom;
+    const x = (viewSize - drawW) / 2 + offsetX;
+    const y = (viewSize - drawH) / 2 + offsetY;
+    ctx.drawImage(img, x, y, drawW, drawH);
+    zoomVal.textContent = zoom.toFixed(1) + "x";
+  }
+
+  function closeModal(resetInput = true) {
+    modal.classList.remove("open");
+    dragging = false;
+    viewport.classList.remove("dragging");
+    if (resetInput && sourceInput) {
+      sourceInput.value = "";
+    }
+    sourceInput = null;
+    img = null;
+  }
+
+  function openWithFile(file, inputEl) {
+    if (!file) return;
+    if (!/^image\/(jpeg|jpg|png)$/i.test(file.type)) {
+      alert("Dozvoljeni su samo JPG i PNG fajlovi.");
+      if (inputEl) inputEl.value = "";
+      return;
     }
 
-    function renderCrop() {
-      ctx.clearRect(0, 0, viewSize, viewSize);
-      ctx.fillStyle = "#f1f5f9";
-      ctx.fillRect(0, 0, viewSize, viewSize);
-      if (!img) return;
-
-      clampOffsets();
-      const drawW = img.naturalWidth * baseScale * zoom;
-      const drawH = img.naturalHeight * baseScale * zoom;
-      const x = (viewSize - drawW) / 2 + offsetX;
-      const y = (viewSize - drawH) / 2 + offsetY;
-      ctx.drawImage(img, x, y, drawW, drawH);
-      zoomVal.textContent = zoom.toFixed(1) + "x";
-    }
-
-    function closeModal(resetInput = true) {
-      modal.classList.remove("open");
-      dragging = false;
-      viewport.classList.remove("dragging");
-      if (resetInput && sourceInput) {
-        sourceInput.value = "";
-      }
-      sourceInput = null;
-      img = null;
-    }
-
-    function openWithFile(file, inputEl) {
-      if (!file) return;
-      if (!/^image\/(jpeg|jpg|png)$/i.test(file.type)) {
-        alert("Dozvoljeni su samo JPG i PNG fajlovi.");
-        if (inputEl) inputEl.value = "";
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = () => {
-        const loaded = new Image();
-        loaded.onload = () => {
-          img = loaded;
-          sourceInput = inputEl || null;
-          // Pokrij ceo kvadrat 280x280 pri zoom = 1
-          baseScale = Math.max(viewSize / loaded.naturalWidth, viewSize / loaded.naturalHeight);
-          zoom = 1.35;
-          zoomInput.value = String(zoom);
-          offsetX = 0;
-          // Blago pomjeri gore da glava/oči budu prirodno centrirane
-          offsetY = Math.round(viewSize * 0.08);
-          renderCrop();
-          modal.classList.add("open");
-        };
-        loaded.src = reader.result;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const loaded = new Image();
+      loaded.onload = () => {
+        img = loaded;
+        sourceInput = inputEl || null;
+        // Pokrij ceo kvadrat 280x280 pri zoom = 1
+        baseScale = Math.max(
+          viewSize / loaded.naturalWidth,
+          viewSize / loaded.naturalHeight,
+        );
+        zoom = 1.35;
+        zoomInput.value = String(zoom);
+        offsetX = 0;
+        // Blago pomjeri gore da glava/oči budu prirodno centrirane
+        offsetY = Math.round(viewSize * 0.08);
+        renderCrop();
+        modal.classList.add("open");
       };
-      reader.readAsDataURL(file);
-    }
+      loaded.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
 
-    zoomInput.addEventListener("input", () => {
-      zoom = parseFloat(zoomInput.value) || 1;
-      renderCrop();
-    });
+  zoomInput.addEventListener("input", () => {
+    zoom = parseFloat(zoomInput.value) || 1;
+    renderCrop();
+  });
 
-    viewport.addEventListener("wheel", (e) => {
+  viewport.addEventListener(
+    "wheel",
+    (e) => {
       e.preventDefault();
       const delta = e.deltaY < 0 ? 0.12 : -0.12;
       zoom = Math.min(4, Math.max(1, Number((zoom + delta).toFixed(2))));
       zoomInput.value = String(zoom);
       renderCrop();
-    }, { passive: false });
+    },
+    { passive: false },
+  );
 
-    viewport.addEventListener("pointerdown", (e) => {
-      if (!img) return;
-      dragging = true;
-      viewport.classList.add("dragging");
-      viewport.setPointerCapture(e.pointerId);
-      dragStartX = e.clientX - offsetX;
-      dragStartY = e.clientY - offsetY;
-    });
+  viewport.addEventListener("pointerdown", (e) => {
+    if (!img) return;
+    dragging = true;
+    viewport.classList.add("dragging");
+    viewport.setPointerCapture(e.pointerId);
+    dragStartX = e.clientX - offsetX;
+    dragStartY = e.clientY - offsetY;
+  });
 
-    viewport.addEventListener("pointermove", (e) => {
-      if (!dragging) return;
-      offsetX = e.clientX - dragStartX;
-      offsetY = e.clientY - dragStartY;
-      renderCrop();
-    });
+  viewport.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    offsetX = e.clientX - dragStartX;
+    offsetY = e.clientY - dragStartY;
+    renderCrop();
+  });
 
-    const stopDrag = (e) => {
-      if (!dragging) return;
-      dragging = false;
-      viewport.classList.remove("dragging");
-      if (e && viewport.hasPointerCapture(e.pointerId)) {
-        viewport.releasePointerCapture(e.pointerId);
+  const stopDrag = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    viewport.classList.remove("dragging");
+    if (e && viewport.hasPointerCapture(e.pointerId)) {
+      viewport.releasePointerCapture(e.pointerId);
+    }
+  };
+  viewport.addEventListener("pointerup", stopDrag);
+  viewport.addEventListener("pointercancel", stopDrag);
+
+  cancelBtn.addEventListener("click", () => closeModal(true));
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeModal(true);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modal.classList.contains("open")) {
+      closeModal(true);
+    }
+  });
+
+  saveBtn.addEventListener("click", async () => {
+    if (!img) return;
+    saveBtn.disabled = true;
+    try {
+      const outSize = 640;
+      const outCanvas = document.createElement("canvas");
+      outCanvas.width = outSize;
+      outCanvas.height = outSize;
+      const outCtx = outCanvas.getContext("2d");
+
+      clampOffsets();
+      const ratio = outSize / viewSize;
+      const drawW = img.naturalWidth * baseScale * zoom * ratio;
+      const drawH = img.naturalHeight * baseScale * zoom * ratio;
+      const x =
+        ((viewSize - img.naturalWidth * baseScale * zoom) / 2 + offsetX) *
+        ratio;
+      const y =
+        ((viewSize - img.naturalHeight * baseScale * zoom) / 2 + offsetY) *
+        ratio;
+
+      outCtx.fillStyle = "#ffffff";
+      outCtx.fillRect(0, 0, outSize, outSize);
+      outCtx.drawImage(img, x, y, drawW, drawH);
+
+      let quality = 0.88;
+      let dataUrl = outCanvas.toDataURL("image/jpeg", quality);
+      // Osiguraj da base64 ostane uredno ispod 2 MB limita servera
+      while (dataUrl.length > 1.85 * 1024 * 1024 && quality > 0.5) {
+        quality -= 0.08;
+        dataUrl = outCanvas.toDataURL("image/jpeg", quality);
       }
-    };
-    viewport.addEventListener("pointerup", stopDrag);
-    viewport.addEventListener("pointercancel", stopDrag);
 
-    cancelBtn.addEventListener("click", () => closeModal(true));
-    modal.addEventListener("click", (e) => {
-      if (e.target === modal) closeModal(true);
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && modal.classList.contains("open")) {
-        closeModal(true);
+      const res = await fetch("/api/profile/avatar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ imageBase64: dataUrl }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || "Greška pri čuvanju slike.");
+        return;
       }
-    });
 
-    saveBtn.addEventListener("click", async () => {
-      if (!img) return;
-      saveBtn.disabled = true;
-      try {
-        const outSize = 640;
-        const outCanvas = document.createElement("canvas");
-        outCanvas.width = outSize;
-        outCanvas.height = outSize;
-        const outCtx = outCanvas.getContext("2d");
-
-        clampOffsets();
-        const ratio = outSize / viewSize;
-        const drawW = img.naturalWidth * baseScale * zoom * ratio;
-        const drawH = img.naturalHeight * baseScale * zoom * ratio;
-        const x = ((viewSize - img.naturalWidth * baseScale * zoom) / 2 + offsetX) * ratio;
-        const y = ((viewSize - img.naturalHeight * baseScale * zoom) / 2 + offsetY) * ratio;
-
-        outCtx.fillStyle = "#ffffff";
-        outCtx.fillRect(0, 0, outSize, outSize);
-        outCtx.drawImage(img, x, y, drawW, drawH);
-
-        let quality = 0.88;
-        let dataUrl = outCanvas.toDataURL("image/jpeg", quality);
-        // Osiguraj da base64 ostane uredno ispod 2 MB limita servera
-        while (dataUrl.length > 1.85 * 1024 * 1024 && quality > 0.5) {
-          quality -= 0.08;
-          dataUrl = outCanvas.toDataURL("image/jpeg", quality);
-        }
-
-        const res = await fetch("/api/profile/avatar", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({ imageBase64: dataUrl }),
+      if (data.avatar_url) {
+        const cacheBusted = data.avatar_url + "?t=" + Date.now();
+        document.querySelectorAll("img").forEach((el) => {
+          const src = el.getAttribute("src") || "";
+          if (
+            src.includes("/uploads/avatars/") ||
+            el.closest(
+              ".profile-card, .avatar-box, .profile-avatar-wrap, .user-chip, .topbar, .sidebar-footer",
+            )
+          ) {
+            el.src = cacheBusted;
+          }
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          alert(data.error || "Greška pri čuvanju slike.");
-          return;
-        }
-
-        if (data.avatar_url) {
-          const cacheBusted = data.avatar_url + "?t=" + Date.now();
-          document.querySelectorAll("img").forEach((el) => {
-            const src = el.getAttribute("src") || "";
-            if (src.includes("/uploads/avatars/") || el.closest(".profile-card, .avatar-box, .profile-avatar-wrap, .user-chip, .topbar, .sidebar-footer")) {
-              el.src = cacheBusted;
-            }
-          });
-        }
-
-        closeModal(true);
-      } catch (_) {
-        alert("Greška u komunikaciji sa serverom.");
-      } finally {
-        saveBtn.disabled = false;
       }
-    });
 
-    // Presretni izbor fajla u capture fazi da korisnik prvo kropuje sliku
-    document.addEventListener("change", (e) => {
+      closeModal(true);
+    } catch (_) {
+      alert("Greška u komunikaciji sa serverom.");
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  // Presretni izbor fajla u capture fazi da korisnik prvo kropuje sliku
+  document.addEventListener(
+    "change",
+    (e) => {
       const input = e.target;
       if (!input || input.tagName !== "INPUT" || input.type !== "file") return;
       const file = input.files && input.files[0];
@@ -2241,11 +2368,17 @@ document.addEventListener("DOMContentLoaded", () => { injectLogoutButton();
       const isAvatarInput =
         /avatar|profile|slik/i.test(input.id || "") ||
         /avatar|profile|slik/i.test(input.name || "") ||
-        Boolean(input.closest(".profile-card, .avatar-box, .profile-avatar-wrap, form[action*='avatar']"));
+        Boolean(
+          input.closest(
+            ".profile-card, .avatar-box, .profile-avatar-wrap, form[action*='avatar']",
+          ),
+        );
       if (!isAvatarInput) return;
 
       e.stopImmediatePropagation();
       e.preventDefault();
       openWithFile(file, input);
-    }, true);
-  }
+    },
+    true,
+  );
+}
