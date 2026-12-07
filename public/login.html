@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prijava i registracija — Akademski Panel</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #0f172a;
+      background: #ffffff;
+    }
+    .split-page {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 100vh;
+      width: 100%;
+    }
+
+    /* Leva strana: brend, poruka dobrodošlice i 4 stavke */
+    .brand-pane {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 48px 64px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 20%, rgba(37, 99, 235, 0.11), transparent 48%),
+        radial-gradient(circle at 85% 82%, rgba(59, 130, 246, 0.14), transparent 52%),
+        linear-gradient(160deg, #f0f6ff 0%, #e1ecfe 55%, #d6e6fd 100%);
+    }
+    .brand-inner, .brand-footer {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 520px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .brand-inner {
+      margin-top: auto;
+      margin-bottom: auto;
+    }
+    .brand-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 36px;
+    }
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border-radius: 11px;
+      background: #ffffff;
+      border: 1px solid #bfdbfe;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.12);
+      flex-shrink: 0;
+    }
+    .brand-title-group {
+      display: flex;
+      flex-direction: column;
+    }
+    .brand-name {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #0f172a;
+      line-height: 1.15;
+    }
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: #475569;
+      margin-top: 3px;
+      text-transform: uppercase;
+    }
+    .brand-hero h1 {
+      margin: 0 0 16px;
+      font-size: 42px;
+      line-height: 1.12;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+    }
+    .brand-hero p {
+      margin: 0 0 34px;
+      font-size: 17px;
+      line-height: 1.55;
+      color: #334155;
+      max-width: 440px;
+    }
+    .brand-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 16px;
+    }
+    .brand-list li {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 15.5px;
+      font-weight: 500;
+      color: #1e293b;
+    }
+    .brand-list-icon {
+      width: 22px;
+      height: 22px;
+      color: #1d4ed8;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+    .brand-footer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12.5px;
+      color: #334155;
+      padding-top: 28px;
+    }
+    .brand-footer-line {
+      width: 24px;
+      height: 1px;
+      background: #64748b;
+    }
+
+    /* Desna strana: čist beli panel za Prijavu i Registraciju */
+    .form-pane {
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 36px;
+    }
+    .auth-box {
+      width: 100%;
+      max-width: 410px;
+    }
+    .auth-top-logo {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+    .auth-heading {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+    .auth-heading h2 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.015em;
+    }
+    .auth-heading p {
+      margin: 0;
+      font-size: 14.5px;
+      color: #64748b;
+    }
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      gap: 4px;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      padding: 9px 12px;
+      border-radius: 7px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mode-btn.active {
+      background: #ffffff;
+      color: #1d4ed8;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+    .auth-alert {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      line-height: 1.45;
+      margin-bottom: 14px;
+    }
+    .auth-alert.error {
+      display: block;
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+    }
+    .auth-alert.success {
+      display: block;
+      background: #f0fdf4;
+      color: #15803d;
+      border: 1px solid #bbf7d0;
+    }
+    .auth-form {
+      display: none;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .auth-form.active {
+      display: flex;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .field label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+    .input-shell {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .input-icon {
+      position: absolute;
+      left: 12px;
+      color: #94a3b8;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+    }
+    .input-shell input {
+      width: 100%;
+      height: 44px;
+      padding: 0 38px 0 38px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 14px;
+      color: #0f172a;
+      background: #ffffff;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .input-shell input.no-icon {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+    .input-shell input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+    .eye-btn {
+      position: absolute;
+      right: 10px;
+      border: none;
+      background: transparent;
+      color: #64748b;
+      padding: 4px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .eye-btn:hover {
+      color: #0f172a;
+    }
+    .helper-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: -6px;
+      font-size: 12.5px;
+      color: #64748b;
+    }
+    .switch-link {
+      border: none;
+      background: transparent;
+      color: #2563eb;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+    }
+    .switch-link:hover {
+      text-decoration: underline;
+    }
+    .submit-btn {
+      width: 100%;
+      height: 46px;
+      border: none;
+      border-radius: 9px;
+      background: #1d4ed8;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s ease;
+    }
+    .submit-btn:hover {
+      background: #1e40af;
+    }
+    .submit-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 20px 0 16px;
+      color: #94a3b8;
+      font-size: 12.5px;
+    }
+    .divider::before, .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: #e2e8f0;
+    }
+    .security-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 13px 14px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    .security-card svg {
+      color: #1d4ed8;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .security-card strong {
+      display: block;
+      font-size: 13px;
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+    .security-card span {
+      display: block;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #64748b;
+    }
+
+    @media (max-width: 960px) {
+      .split-page {
+        grid-template-columns: 1fr;
+      }
+      .brand-pane {
+        padding: 32px 24px;
+      }
+      .brand-header {
+        margin-bottom: 28px;
+      }
+      .brand-hero h1 {
+        font-size: 32px;
+      }
+      .form-pane {
+        padding: 36px 20px;
+      }
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="split-page">
+    <section class="brand-pane">
+      <div class="brand-inner">
+        <div class="brand-header">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2L21 7V17L12 22L3 17V7L12 2Z" fill="#2563eb" fill-opacity="0.14" stroke="#1d4ed8" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M12 7L17 10V14L12 17L7 14V10L12 7Z" fill="#1d4ed8"/>
+            </svg>
+          </div>
+          <div class="brand-title-group">
+            <span class="brand-name">AKADEMSKI PANEL</span>
+            <span class="brand-sub">STUDENTSKI INFORMACIONI SISTEM</span>
+          </div>
+        </div>
+
+        <div class="brand-hero">
+          <h1>Dobrodošao u svoj<br/>akademski prostor</h1>
+          <p>Digitalni sistem za pregled predmeta, obaveza, projekata i rokova na jednom mestu.</p>
+
+          <ul class="brand-list">
+            <li>
+              <span class="brand-list-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  <path d="M9 12l2 2 4-4"/>
+                </svg>
+              </span>
+              <span>Potpuna izolacija podataka po nalogu</span>
+            </li>
+            <li>
+              <span class="brand-list-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                </svg>
+              </span>
+              <span>Predmeti, kolokvijumi i ispiti</span>
+            </li>
+            <li>
+              <span class="brand-list-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="4" width="18" height="18" rx="2"/>
+                  <path d="M16 2v4M8 2v4M3 10h18"/>
+                </svg>
+              </span>
+              <span>Projekti i nadolazeći rokovi</span>
+            </li>
+            <li>
+              <span class="brand-list-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+              </span>
+              <span>Lični profil i bezbednost naloga</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="brand-footer">
+        <span>AKADEMSKI PANEL</span>
+        <span class="brand-footer-line"></span>
+        <span>Svaki nalog ima svoj odvojen radni prostor.</span>
+      </div>
+    </section>
+
+    <section class="form-pane">
+      <div class="auth-box">
+        <div class="auth-top-logo" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L21 7V17L12 22L3 17V7L12 2Z" fill="#2563eb" fill-opacity="0.15" stroke="#1d4ed8" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M12 7L17 10V14L12 17L7 14V10L12 7Z" fill="#1d4ed8"/>
+          </svg>
+        </div>
+
+        <div class="auth-heading">
+          <h2 id="authHeadingTitle">Dobro došli nazad!</h2>
+          <p id="authHeadingSub">Prijavite se na svoj nalog da biste nastavili.</p>
+        </div>
+
+        <div class="mode-switch" role="tablist">
+          <button type="button" class="mode-btn active" data-mode="login">Prijava</button>
+          <button type="button" class="mode-btn" data-mode="register">Registracija</button>
+        </div>
+
+        <div id="authAlert" class="auth-alert" role="alert"></div>
+
+        <form id="loginForm" class="auth-form active" novalidate>
+          <div class="field">
+            <label for="loginEmail">Email adresa</label>
+            <div class="input-shell">
+              <span class="input-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+              </span>
+              <input id="loginEmail" name="email" type="email" autocomplete="email" placeholder="Unesite email adresu" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="loginPassword">Lozinka</label>
+            <div class="input-shell">
+              <span class="input-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="11" width="18" height="11" rx="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+              </span>
+              <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Unesite lozinku" required />
+              <button type="button" class="eye-btn" data-target="loginPassword" aria-label="Prikaži ili sakrij lozinku">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="helper-row">
+            <span>Nemaš nalog?</span>
+            <button type="button" class="switch-link" id="goRegisterLink">Registruj se ovde</button>
+          </div>
+
+          <button type="submit" class="submit-btn" id="loginSubmit">
+            <span>Prijavi se</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </form>
+
+        <form id="registerForm" class="auth-form" novalidate>
+          <div class="grid-2">
+            <div class="field">
+              <label for="regFirstName">Ime *</label>
+              <div class="input-shell">
+                <input id="regFirstName" name="first_name" type="text" class="no-icon" autocomplete="given-name" placeholder="Ime" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="regLastName">Prezime *</label>
+              <div class="input-shell">
+                <input id="regLastName" name="last_name" type="text" class="no-icon" autocomplete="family-name" placeholder="Prezime" required />
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="regEmail">Email adresa *</label>
+            <div class="input-shell">
+              <span class="input-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="2" y="4" width="20" height="16" rx="2"/>
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                </svg>
+              </span>
+              <input id="regEmail" name="email" type="email" autocomplete="email" placeholder="student@fakultet.edu" required />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="regIndex">Broj indeksa</label>
+              <div class="input-shell">
+                <input id="regIndex" name="index_number" type="text" class="no-icon" placeholder="npr. 2023/0012" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="regProgram">Smer</label>
+              <div class="input-shell">
+                <input id="regProgram" name="program" type="text" class="no-icon" placeholder="npr. Računarske nauke" />
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="regFaculty">Fakultet</label>
+            <div class="input-shell">
+              <input id="regFaculty" name="faculty" type="text" class="no-icon" placeholder="Naziv fakulteta" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="regPassword">Lozinka *</label>
+              <div class="input-shell">
+                <input id="regPassword" name="password" type="password" class="no-icon" autocomplete="new-password" placeholder="Min. 8 znakova" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="regConfirmPassword">Potvrdi lozinku *</label>
+              <div class="input-shell">
+                <input id="regConfirmPassword" name="confirmPassword" type="password" class="no-icon" autocomplete="new-password" placeholder="Ponovi lozinku" required />
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="submit-btn" id="registerSubmit">
+            <span>Napravi nalog</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </form>
+
+        <div class="divider">Ili</div>
+
+        <div class="security-card">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+          <div>
+            <strong>Sigurnost na prvom mestu</strong>
+            <span>Vaši podaci i akademske obaveze su izolovani i dostupni samo vašem nalogu.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (async function () {
+      const modeBtns = document.querySelectorAll(".mode-btn");
+      const loginForm = document.getElementById("loginForm");
+      const registerForm = document.getElementById("registerForm");
+      const headingTitle = document.getElementById("authHeadingTitle");
+      const headingSub = document.getElementById("authHeadingSub");
+      const alertBox = document.getElementById("authAlert");
+      const goRegisterLink = document.getElementById("goRegisterLink");
+
+      function showAlert(type, msg) {
+        alertBox.className = "auth-alert " + type;
+        alertBox.textContent = msg;
+      }
+
+      function clearAlert() {
+        alertBox.className = "auth-alert";
+        alertBox.textContent = "";
+      }
+
+      function setMode(mode) {
+        clearAlert();
+        const isRegister = mode === "register";
+        modeBtns.forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+        loginForm.classList.toggle("active", !isRegister);
+        registerForm.classList.toggle("active", isRegister);
+        if (isRegister) {
+          headingTitle.textContent = "Kreiraj nalog";
+          headingSub.textContent = "Napravi svoj lični akademski nalog za početak.";
+        } else {
+          headingTitle.textContent = "Dobro došli nazad!";
+          headingSub.textContent = "Prijavite se na svoj nalog da biste nastavili.";
+        }
+      }
+
+      modeBtns.forEach((btn) => {
+        btn.addEventListener("click", () => setMode(btn.dataset.mode));
+      });
+      if (goRegisterLink) {
+        goRegisterLink.addEventListener("click", () => setMode("register"));
+      }
+
+      document.querySelectorAll(".eye-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const inp = document.getElementById(btn.dataset.target);
+          if (!inp) return;
+          inp.type = inp.type === "password" ? "text" : "password";
+        });
+      });
+
+      try {
+        const meRes = await fetch("/api/auth/me", { credentials: "same-origin" });
+        if (meRes.ok) {
+          const me = await meRes.json();
+          if (me && me.authenticated) {
+            window.location.replace("/index.html");
+            return;
+          }
+        }
+      } catch (_) {}
+
+      loginForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearAlert();
+        const btn = document.getElementById("loginSubmit");
+        const email = document.getElementById("loginEmail").value.trim();
+        const password = document.getElementById("loginPassword").value;
+
+        if (!email || !password) {
+          showAlert("error", "Unesite email adresu i lozinku.");
+          return;
+        }
+
+        btn.disabled = true;
+        try {
+          const res = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ email, password }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            showAlert("error", data.error || "Prijava nije uspela.");
+            return;
+          }
+          window.location.replace("/index.html");
+        } catch (_) {
+          showAlert("error", "Greška u komunikaciji sa serverom.");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      registerForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearAlert();
+        const btn = document.getElementById("registerSubmit");
+
+        const payload = {
+          first_name: document.getElementById("regFirstName").value.trim(),
+          last_name: document.getElementById("regLastName").value.trim(),
+          email: document.getElementById("regEmail").value.trim(),
+          index_number: document.getElementById("regIndex").value.trim() || null,
+          program: document.getElementById("regProgram").value.trim() || null,
+          faculty: document.getElementById("regFaculty").value.trim() || null,
+          password: document.getElementById("regPassword").value,
+        };
+        const confirmPassword = document.getElementById("regConfirmPassword").value;
+
+        if (!payload.first_name || !payload.last_name || !payload.email || !payload.password) {
+          showAlert("error", "Popunite sva obavezna polja označena zvezdicom (*).");
+          return;
+        }
+        if (payload.password !== confirmPassword) {
+          showAlert("error", "Lozinka i potvrda lozinke se ne poklapaju.");
+          return;
+        }
+
+        btn.disabled = true;
+        try {
+          const res = await fetch("/api/auth/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            showAlert("error", data.error || "Registracija nije uspela.");
+            return;
+          }
+          window.location.replace("/index.html");
+        } catch (_) {
+          showAlert("error", "Greška u komunikaciji sa serverom.");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

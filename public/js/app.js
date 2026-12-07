@@ -1,3 +1,62 @@
+
+  async function ensureAuthenticatedOrRedirect() {
+    if (window.location.pathname.endsWith("/login.html") || window.location.pathname === "/login.html") {
+      return true;
+    }
+    try {
+      const res = await fetch("/api/auth/me", { credentials: "same-origin" });
+      if (!res.ok) {
+        window.location.replace("/login.html");
+        return false;
+      }
+      const data = await res.json();
+      if (!data || !data.authenticated) {
+        window.location.replace("/login.html");
+        return false;
+      }
+      return true;
+    } catch (_) {
+      window.location.replace("/login.html");
+      return false;
+    }
+  }
+
+  function injectLogoutButton() {
+    if (window.location.pathname.endsWith("/login.html")) return;
+    if (document.getElementById("logoutBtn")) return;
+    const btn = document.createElement("button");
+    btn.id = "logoutBtn";
+    btn.type = "button";
+    btn.textContent = "Odjavi se";
+    btn.className = "logout-btn";
+    btn.addEventListener("click", async () => {
+      try {
+        await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      } catch (_) {}
+      window.location.replace("/login.html");
+    });
+
+    const headerTarget =
+      document.querySelector("header .header-actions, header .user-actions, nav .nav-actions, header") ||
+      document.querySelector("aside nav, .sidebar nav, aside");
+    if (headerTarget) {
+      headerTarget.appendChild(btn);
+    }
+  }
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function (input, init = {}) {
+    const mergedInit = Object.assign({ credentials: "same-origin" }, init);
+    const resp = await origFetch(input, mergedInit);
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    if (resp.status === 401 && url.includes("/api/") && !url.includes("/api/auth/login") && !url.includes("/api/auth/register")) {
+      if (!window.location.pathname.endsWith("/login.html")) {
+        window.location.replace("/login.html");
+      }
+    }
+    return resp;
+  };
+
 document.addEventListener("DOMContentLoaded", () => {
   // --- 1. LIGHT / DARK TEMA ---
   const lightBtn = document.getElementById("btn-light");
@@ -1951,3 +2010,242 @@ document.addEventListener("DOMContentLoaded", () => {
     loadProjectsPage();
   }
 });
+
+document.addEventListener("DOMContentLoaded", () => { injectLogoutButton();
+    initAvatarCropper(); });
+
+
+  function initAvatarCropper() {
+    if (document.getElementById("avatarCropModal")) return;
+
+    const modal = document.createElement("div");
+    modal.id = "avatarCropModal";
+    modal.innerHTML = `
+      <div id="avatarCropDialog" role="dialog" aria-modal="true" aria-labelledby="avatarCropTitle">
+        <h3 id="avatarCropTitle">Iseci profilnu sliku</h3>
+        <p id="avatarCropSubtitle">Pomeri sliku i podesi zum da lice bude lepo uokvireno.</p>
+        <div id="avatarCropViewport">
+          <canvas id="avatarCropCanvas" width="280" height="280"></canvas>
+        </div>
+        <div class="avatar-crop-zoom-row">
+          <span>Zum</span>
+          <input id="avatarCropZoom" type="range" min="1" max="4" step="0.02" value="1.35" />
+          <span id="avatarCropZoomVal">1.4x</span>
+        </div>
+        <div class="avatar-crop-actions">
+          <button type="button" class="avatar-crop-btn" id="avatarCropCancel">Otkaži</button>
+          <button type="button" class="avatar-crop-btn primary" id="avatarCropSave">Sačuvaj sliku</button>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+
+    const viewport = document.getElementById("avatarCropViewport");
+    const canvas = document.getElementById("avatarCropCanvas");
+    const ctx = canvas.getContext("2d");
+    const zoomInput = document.getElementById("avatarCropZoom");
+    const zoomVal = document.getElementById("avatarCropZoomVal");
+    const cancelBtn = document.getElementById("avatarCropCancel");
+    const saveBtn = document.getElementById("avatarCropSave");
+
+    const viewSize = 280;
+    let img = null;
+    let sourceInput = null;
+    let baseScale = 1;
+    let zoom = 1.35;
+    let offsetX = 0;
+    let offsetY = 0;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+
+    function clampOffsets() {
+      if (!img) return;
+      const drawW = img.naturalWidth * baseScale * zoom;
+      const drawH = img.naturalHeight * baseScale * zoom;
+      const maxX = Math.max(0, (drawW - viewSize) / 2);
+      const maxY = Math.max(0, (drawH - viewSize) / 2);
+      offsetX = Math.min(maxX, Math.max(-maxX, offsetX));
+      offsetY = Math.min(maxY, Math.max(-maxY, offsetY));
+    }
+
+    function renderCrop() {
+      ctx.clearRect(0, 0, viewSize, viewSize);
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillRect(0, 0, viewSize, viewSize);
+      if (!img) return;
+
+      clampOffsets();
+      const drawW = img.naturalWidth * baseScale * zoom;
+      const drawH = img.naturalHeight * baseScale * zoom;
+      const x = (viewSize - drawW) / 2 + offsetX;
+      const y = (viewSize - drawH) / 2 + offsetY;
+      ctx.drawImage(img, x, y, drawW, drawH);
+      zoomVal.textContent = zoom.toFixed(1) + "x";
+    }
+
+    function closeModal(resetInput = true) {
+      modal.classList.remove("open");
+      dragging = false;
+      viewport.classList.remove("dragging");
+      if (resetInput && sourceInput) {
+        sourceInput.value = "";
+      }
+      sourceInput = null;
+      img = null;
+    }
+
+    function openWithFile(file, inputEl) {
+      if (!file) return;
+      if (!/^image\/(jpeg|jpg|png)$/i.test(file.type)) {
+        alert("Dozvoljeni su samo JPG i PNG fajlovi.");
+        if (inputEl) inputEl.value = "";
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const loaded = new Image();
+        loaded.onload = () => {
+          img = loaded;
+          sourceInput = inputEl || null;
+          // Pokrij ceo kvadrat 280x280 pri zoom = 1
+          baseScale = Math.max(viewSize / loaded.naturalWidth, viewSize / loaded.naturalHeight);
+          zoom = 1.35;
+          zoomInput.value = String(zoom);
+          offsetX = 0;
+          // Blago pomjeri gore da glava/oči budu prirodno centrirane
+          offsetY = Math.round(viewSize * 0.08);
+          renderCrop();
+          modal.classList.add("open");
+        };
+        loaded.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    zoomInput.addEventListener("input", () => {
+      zoom = parseFloat(zoomInput.value) || 1;
+      renderCrop();
+    });
+
+    viewport.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.12 : -0.12;
+      zoom = Math.min(4, Math.max(1, Number((zoom + delta).toFixed(2))));
+      zoomInput.value = String(zoom);
+      renderCrop();
+    }, { passive: false });
+
+    viewport.addEventListener("pointerdown", (e) => {
+      if (!img) return;
+      dragging = true;
+      viewport.classList.add("dragging");
+      viewport.setPointerCapture(e.pointerId);
+      dragStartX = e.clientX - offsetX;
+      dragStartY = e.clientY - offsetY;
+    });
+
+    viewport.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      offsetX = e.clientX - dragStartX;
+      offsetY = e.clientY - dragStartY;
+      renderCrop();
+    });
+
+    const stopDrag = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      viewport.classList.remove("dragging");
+      if (e && viewport.hasPointerCapture(e.pointerId)) {
+        viewport.releasePointerCapture(e.pointerId);
+      }
+    };
+    viewport.addEventListener("pointerup", stopDrag);
+    viewport.addEventListener("pointercancel", stopDrag);
+
+    cancelBtn.addEventListener("click", () => closeModal(true));
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal(true);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal.classList.contains("open")) {
+        closeModal(true);
+      }
+    });
+
+    saveBtn.addEventListener("click", async () => {
+      if (!img) return;
+      saveBtn.disabled = true;
+      try {
+        const outSize = 640;
+        const outCanvas = document.createElement("canvas");
+        outCanvas.width = outSize;
+        outCanvas.height = outSize;
+        const outCtx = outCanvas.getContext("2d");
+
+        clampOffsets();
+        const ratio = outSize / viewSize;
+        const drawW = img.naturalWidth * baseScale * zoom * ratio;
+        const drawH = img.naturalHeight * baseScale * zoom * ratio;
+        const x = ((viewSize - img.naturalWidth * baseScale * zoom) / 2 + offsetX) * ratio;
+        const y = ((viewSize - img.naturalHeight * baseScale * zoom) / 2 + offsetY) * ratio;
+
+        outCtx.fillStyle = "#ffffff";
+        outCtx.fillRect(0, 0, outSize, outSize);
+        outCtx.drawImage(img, x, y, drawW, drawH);
+
+        let quality = 0.88;
+        let dataUrl = outCanvas.toDataURL("image/jpeg", quality);
+        // Osiguraj da base64 ostane uredno ispod 2 MB limita servera
+        while (dataUrl.length > 1.85 * 1024 * 1024 && quality > 0.5) {
+          quality -= 0.08;
+          dataUrl = outCanvas.toDataURL("image/jpeg", quality);
+        }
+
+        const res = await fetch("/api/profile/avatar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ imageBase64: dataUrl }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(data.error || "Greška pri čuvanju slike.");
+          return;
+        }
+
+        if (data.avatar_url) {
+          const cacheBusted = data.avatar_url + "?t=" + Date.now();
+          document.querySelectorAll("img").forEach((el) => {
+            const src = el.getAttribute("src") || "";
+            if (src.includes("/uploads/avatars/") || el.closest(".profile-card, .avatar-box, .profile-avatar-wrap, .user-chip, .topbar, .sidebar-footer")) {
+              el.src = cacheBusted;
+            }
+          });
+        }
+
+        closeModal(true);
+      } catch (_) {
+        alert("Greška u komunikaciji sa serverom.");
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    // Presretni izbor fajla u capture fazi da korisnik prvo kropuje sliku
+    document.addEventListener("change", (e) => {
+      const input = e.target;
+      if (!input || input.tagName !== "INPUT" || input.type !== "file") return;
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const isAvatarInput =
+        /avatar|profile|slik/i.test(input.id || "") ||
+        /avatar|profile|slik/i.test(input.name || "") ||
+        Boolean(input.closest(".profile-card, .avatar-box, .profile-avatar-wrap, form[action*='avatar']"));
+      if (!isAvatarInput) return;
+
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      openWithFile(file, input);
+    }, true);
+  }
