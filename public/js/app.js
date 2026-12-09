@@ -2382,3 +2382,107 @@ function initAvatarCropper() {
     true,
   );
 }
+
+/* --- MOBILNI DRAWER MENI --- */
+document.addEventListener("DOMContentLoaded", () => {
+  const sidebar = document.querySelector(".sidebar");
+  const topbar = document.querySelector(".topbar");
+  if (!sidebar || !topbar) return;
+
+  if (!document.getElementById("mobileNavToggle")) {
+    const toggleBtn = document.createElement("button");
+    toggleBtn.id = "mobileNavToggle";
+    toggleBtn.type = "button";
+    toggleBtn.className = "mobile-nav-toggle";
+    toggleBtn.setAttribute("aria-label", "Otvori navigaciju");
+    toggleBtn.setAttribute("aria-expanded", "false");
+    toggleBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>`;
+    topbar.insertBefore(toggleBtn, topbar.firstChild);
+  }
+
+  let overlay = document.getElementById("mobileSidebarOverlay");
+  if (!overlay) {
+    overlay = document.createElement("div");
+    overlay.id = "mobileSidebarOverlay";
+    overlay.className = "mobile-sidebar-overlay";
+    document.body.appendChild(overlay);
+  }
+
+  const toggleBtn = document.getElementById("mobileNavToggle");
+
+  function closeDrawer() {
+    sidebar.classList.remove("mobile-open");
+    overlay.classList.remove("active");
+    document.body.classList.remove("drawer-locked");
+    toggleBtn?.setAttribute("aria-expanded", "false");
+  }
+
+  function openDrawer() {
+    sidebar.classList.add("mobile-open");
+    overlay.classList.add("active");
+    document.body.classList.add("drawer-locked");
+    toggleBtn?.setAttribute("aria-expanded", "true");
+  }
+
+  toggleBtn?.addEventListener("click", () => {
+    if (sidebar.classList.contains("mobile-open")) closeDrawer();
+    else openDrawer();
+  });
+
+  overlay.addEventListener("click", closeDrawer);
+
+  sidebar.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", closeDrawer);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && sidebar.classList.contains("mobile-open")) {
+      closeDrawer();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 768) closeDrawer();
+  });
+});
+
+/* --- PREMJEŠTANJE ODJAVE U SIDEBAR NA MOBILNOM --- */
+document.addEventListener("DOMContentLoaded", () => {
+  const logoutBtn = document.getElementById("logoutBtn");
+  const sidebarBottom = document.querySelector(".sidebar-bottom");
+  const topbarActions = document.querySelector(".topbar-actions");
+  if (!logoutBtn || !sidebarBottom || !topbarActions) return;
+
+  function placeLogoutButton() {
+    if (window.innerWidth <= 768) {
+      if (logoutBtn.parentElement !== sidebarBottom) {
+        sidebarBottom.appendChild(logoutBtn);
+      }
+    } else {
+      if (logoutBtn.parentElement !== topbarActions) {
+        topbarActions.appendChild(logoutBtn);
+      }
+    }
+  }
+
+  placeLogoutButton();
+  window.addEventListener("resize", placeLogoutButton);
+});
+
+/* --- ZAKLJUČAVANJE SKROLA POZADINE KADA JE MODAL OTVOREN --- */
+document.addEventListener("DOMContentLoaded", () => {
+  const backdrops = document.querySelectorAll(".modal-backdrop");
+  if (!backdrops.length) return;
+
+  function syncModalScrollLock() {
+    const anyOpen = Array.from(document.querySelectorAll(".modal-backdrop")).some((el) =>
+      el.classList.contains("open"),
+    );
+    document.body.style.overflow = anyOpen ? "hidden" : "";
+  }
+
+  const observer = new MutationObserver(syncModalScrollLock);
+  backdrops.forEach((el) =>
+    observer.observe(el, { attributes: true, attributeFilter: ["class"] }),
+  );
+});
